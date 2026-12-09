@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Claudy — aperçu du visage</title>
+<style>
+  :root { --bg:#11100D; --amber:#FFB000; --orange:#D97706; --cream:#FFE3A0; }
+  body { margin:0; background:var(--bg); color:var(--cream); font-family:system-ui,sans-serif;
+         display:flex; flex-direction:column; align-items:center; gap:16px; padding:24px; }
+  canvas { width:360px; height:360px; image-rendering:pixelated; border:2px solid var(--orange); background:var(--bg); }
+  .row { display:flex; gap:12px; align-items:center; }
+  button { background:var(--orange); color:var(--bg); border:0; padding:8px 14px; font-weight:600; cursor:pointer; }
+  button:hover { background:var(--amber); }
+  .sliders { display:grid; grid-template-columns:auto 1fr 48px; gap:6px 10px; align-items:center; width:360px; }
+  .sliders label { font-size:13px; }
+  .sliders output { font-size:13px; text-align:right; }
+  input[type=range] { width:100%; accent-color:var(--amber); }
+  #stage { font-size:14px; color:var(--amber); min-height:18px; }
+</style>
+</head>
+<body>
+<canvas id="face" width="80" height="80"></canvas>
+<div id="stage">—</div>
+<div class="row">
+  <button id="replay">Rejouer le démarrage</button>
+  <button id="manual">Mode manuel</button>
+  <button id="palette">Palette : ambre</button>
+  <button id="da">DA : simple</button>
+</div>
+<div class="row" id="emotions"></div>
+<div class="sliders" id="sliders"></div>
+
+<script>
+// Miroir de firmware/src/pose.h et boot_anim.h : mêmes valeurs, mêmes durées.
+const MIN_SLEEP_MS = 2500;
+const WAKE_MS = 1400;
+
+const lerpf = (a, b, k) => a + (b - a) * k;
+const lerpPose = (a, b, k) => Object.fromEntries(Object.keys(a).map(n => [n, lerpf(a[n], b[n], k)]));
+const easeInOut = k => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
+
+const neutral = () => ({ eyeOpen: 1.0, pupilX: 0, pupilY: 0, browTilt: 0, mouthCurve: 0.2, mouthOpen: 0 });
+const sleepPose = now => ({ eyeOpen: 0, pupilX: 0, pupilY: 0, browTilt: -0.1,
+                            mouthCurve: 0, mouthOpen: 0.03 + 0.02 * Math.sin(now / 900) });
+
+const WAKE_KEYS = [
+  [400,  { eyeOpen: 0.40, pupilX: 0,   pupilY: 0, browTilt: 0.2, mouthCurve: 0,   mouthOpen: 0.6 }],
+  [800,  { eyeOpen: 0.25, pupilX: 0,   pupilY: 0, browTilt: 0.1, mouthCurve: 0,   mouthOpen: 0.5 }],
+  [1000, { eyeOpen: 1.00, pupilX: 0.5, pupilY: 0, browTilt: 0.3, mouthCurve: 0,   mouthOpen: 0 }],
+  [1250, { eyeOpen: 1.00, pupilX: 0,   pupilY: 0, browTilt: 0,   mouthCurve: 0.5, mouthOpen: 0 }],
+  [1400, { eyeOpen: 1.00, pupilX: 0,   pupilY: 0, browTilt: 0,   mouthCurve: 0.2, mouthOpen: 0 }],
+];
+
+function wakePose(t, from) {
+  let prevPose = from, prevT = 0;
+  for (const [kt, kp] of WAKE_KEYS) {
+    if (t <= kt) {
+      const span = kt - prevT;
+      const local = span > 0 ? (t - prevT) / span : 1;
+      return lerpPose(prevPose, kp, easeInOut(local));
+    }
+    prevPose = kp; prevT = kt;
+  }
+  return neutral();
+}
+
+// Séquence de démarrage : même logique que BootAnim::update
+function bootSequence(elapsedMs) {
+  const sleepEnd = MIN_SLEEP_MS;
+  // Le sommeil ne montre que les yeux ; le réveil ajoute bouche et sourcils
+  if (elapsedMs < sleepEnd) return { stage: 'SLEEP', pose: sleepPose(elapsedMs), features: ['eyes'] };
+  const wakeT = elapsedMs - sleepEnd;
+  if (wakeT >= WAKE_MS) return { stage: 'IDLE', pose: neutral(), features: ['eyes', 'mouth'] };
+  return { stage: 'WAKE', pose: wakePose(wakeT, sleepPose(sleepEnd)), features: ['eyes', 'brows', 'mouth'] };
+}
+
+// Dessin sur grille 80×80 (même principe que le rendu écran prévu)
+const canvas = document.getElementById('face');
+const ctx = canvas.getContext('2d');
+// Palettes : 'ambre' (fond noir, traits ambre) ou 'orange' (fond orange, traits noirs)
+const PALETTES = {
+  ambre: { fg: '#FFB000', bg: '#11100D' },
+  orange: { fg: '#11100D', bg: '#D97706' },
+};
+let AMBER = PALETTES.ambre.fg, BG = PALETTES.ambre.bg;
+function setPalette(name) {
+  AMBER = PALETTES[name].fg; BG = PALETTES[name].bg;
+  canvas.style.background = BG;
+  // Toute la page suit la palette : fond et textes
+  document.body.style.background = name === 'orange' ? BG : '#11100D';
+  document.body.style.color = name === 'orange' ? AMBER : '#FFE3A0';
+  canvas.style.borderColor = name === 'orange' ? AMBER : '#D97706';
+}
+setPalette('ambre');
+// Forme des yeux : 'square' (Claudy mini) ou 'round'. Vient du pack (style.eye_shape).
+const EYE_SHAPE = 'square';
+// Pupilles visibles ou non (style.pupils dans le pack). Sans pupille, le regard décale l'œil.
+const SHOW_PUPILS = false;
+// Variante de direction artistique : 'simple' (œil plein) ou 'detail' (paupière et reflet)
+let DA = 'simple';
+
+function draw(p) {
+  ctx.fillStyle = BG; ctx.fillRect(0, 0, 80, 80);
+  ctx.fillStyle = AMBER; ctx.strokeStyle = AMBER; ctx.lineCap = 'round';
+  const eyes = [{ x: 27 }, { x: 53 }];
+  for (const e of eyes) {
+    const cy = 38;
+    if (p.eyeOpen < 0.08) {
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(e.x - 6, cy); ctx.lineTo(e.x + 6, cy); ctx.stroke();
+    } else {
+      const ry = Math.max(1, 9 * p.eyeOpen);
+      if (EYE_SHAPE === 'square' && !SHOW_PUPILS) {
+        // Yeux carrés sans pupille : le regard décale tout le bloc de l'œil
+        const ox = p.pupilX * 1.5, oy = p.pupilY * 1;
+        const x0 = e.x - 6 + ox, y0 = cy - ry + oy, h = ry * 2;
+        ctx.fillRect(x0, y0, 12, h);
+        if (DA === 'detail') {
+          // Paupière : bande du haut qui descend quand l'œil se ferme
+          ctx.fillStyle = BG;
+          ctx.fillRect(x0, y0, 12, (1 - p.eyeOpen) * h * 0.5);
+          // Reflet : petit carré clair en haut à gauche, lisible même en noir sur orange
+          if (p.eyeOpen > 0.5) ctx.fillRect(x0 + 2, y0 + 2, 2, 2);
+          ctx.fillStyle = AMBER;
+        }
+      } else if (EYE_SHAPE === 'square') {
+        // Yeux carrés avec pupille carrée
+        ctx.fillRect(e.x - 6, cy - ry, 12, ry * 2);
+        ctx.fillStyle = BG;
+        const px = e.x + p.pupilX * 2.5, py = cy + p.pupilY * Math.min(ry - 2, 2.5);
+        ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+      } else {
+        ctx.beginPath(); ctx.ellipse(e.x, cy, 6, ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = BG;
+        const px = e.x + p.pupilX * 2.5, py = cy + p.pupilY * Math.min(ry - 2, 2.5);
+        ctx.beginPath(); ctx.ellipse(px, py, 2, Math.min(2, ry - 1), 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = AMBER;
+    }
+  }
+  // Sourcils : inclinaison (positif = surprise / tristesse selon le contexte)
+  const feats = p.features || ['eyes', 'brows', 'mouth'];
+  ctx.lineWidth = 2;
+  // Sourcils : tilt négatif = colère (bord intérieur baissé), positif = tristesse (bord intérieur levé)
+  if (feats.includes('brows')) for (const [x, inward] of [[27, 1], [53, -1]]) {
+    const outerX = x - inward * 7, innerX = x + inward * 7;
+    const outerY = 24 + p.browTilt * 2, innerY = 24 - p.browTilt * 2;
+    ctx.beginPath(); ctx.moveTo(outerX, outerY); ctx.lineTo(innerX, innerY); ctx.stroke();
+  }
+  // Bouche : courbe (positif = sourire) et ouverture
+  const mx = 40, my = 56;
+  if (!feats.includes('mouth')) return;
+  if (p.mouthOpen > 0.05) {
+    ctx.beginPath(); ctx.ellipse(mx, my + 2, 5, Math.max(1, 6 * p.mouthOpen), 0, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(mx - 8, my); ctx.quadraticCurveTo(mx, my + p.mouthCurve * 8, mx + 8, my); ctx.stroke();
+  }
+}
+
+// Curseurs pour le mode manuel
+const PARAMS = [
+  ['eyeOpen', 'Yeux ouverts', 0, 1, 0.01],
+  ['pupilX', 'Pupille X', -1, 1, 0.01],
+  ['pupilY', 'Pupille Y', -1, 1, 0.01],
+  ['browTilt', 'Sourcils', -1, 1, 0.01],
+  ['mouthCurve', 'Sourire', -1, 1, 0.01],
+  ['mouthOpen', 'Bouche ouverte', 0, 1, 0.01],
+];
+const manual = neutral();
+const sliders = document.getElementById('sliders');
+for (const [key, label, min, max, step] of PARAMS) {
+  const l = document.createElement('label'); l.textContent = label;
+  const r = document.createElement('input'); r.type = 'range'; r.min = min; r.max = max; r.step = step; r.value = manual[key];
+  const o = document.createElement('output'); o.textContent = Number(manual[key]).toFixed(2);
+  r.oninput = () => { manual[key] = parseFloat(r.value); o.textContent = Number(r.value).toFixed(2); if (!manualMode) manualMode = true; };
+  sliders.append(l, r, o);
+}
+
+let manualMode = false;
+let bootStart = performance.now();
+const stageEl = document.getElementById('stage');
+
+function frame(now) {
+  if (manualMode) {
+    draw(manual);
+    stageEl.textContent = 'MANUEL';
+  } else {
+    const elapsed = now - bootStart;
+    const { stage, pose, features } = bootSequence(elapsed);
+    draw({ ...pose, features });
+    stageEl.textContent = stage + '  ' + Math.round(elapsed) + ' ms';
+  }
+  requestAnimationFrame(frame);
+}
+
+document.getElementById('replay').onclick = () => { manualMode = false; bootStart = performance.now(); };
+document.getElementById('manual').onclick = () => { manualMode = !manualMode; };
+document.getElementById('da').onclick = () => {
+  DA = DA === 'simple' ? 'detail' : 'simple';
+  document.getElementById('da').textContent = 'DA : ' + DA;
+};
+let paletteName = 'ambre';
+document.getElementById('palette').onclick = () => {
+  paletteName = paletteName === 'ambre' ? 'orange' : 'ambre';
+  setPalette(paletteName);
+  document.getElementById('palette').textContent = 'Palette : ' + paletteName;
+};
+
+// Émotions : chacune ne montre que les éléments dont elle a besoin
+const EMOTIONS = {
+  'Neutre':    { features: ['eyes'], p: { eyeOpen: 1, pupilX: 0, pupilY: 0, browTilt: 0, mouthCurve: 0, mouthOpen: 0 } },
+  'Joie':      { features: ['eyes', 'mouth'], p: { eyeOpen: 0.7, pupilX: 0, pupilY: 0, browTilt: 0, mouthCurve: 0.8, mouthOpen: 0.3 } },
+  'Tristesse': { features: ['eyes', 'brows', 'mouth'], p: { eyeOpen: 0.6, pupilX: 0, pupilY: 0.3, browTilt: 0.6, mouthCurve: -0.6, mouthOpen: 0 } },
+  'Surprise':  { features: ['eyes', 'brows', 'mouth'], p: { eyeOpen: 1, pupilX: 0, pupilY: 0, browTilt: 0, mouthCurve: 0, mouthOpen: 0.8 } },
+  'Colère':    { features: ['eyes', 'brows', 'mouth'], p: { eyeOpen: 0.8, pupilX: 0, pupilY: 0, browTilt: -0.9, mouthCurve: -0.4, mouthOpen: 0 } },
+  'Endormi':   { features: ['eyes'], p: { eyeOpen: 0, pupilX: 0, pupilY: 0, browTilt: 0, mouthCurve: 0, mouthOpen: 0 } },
+};
+const emotionsEl = document.getElementById('emotions');
+for (const [name, def] of Object.entries(EMOTIONS)) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = () => {
+    Object.assign(manual, def.p);
+    manual.features = def.features;
+    manualMode = true;
+    stageEl.textContent = 'ÉMOTION : ' + name;
+    // Met à jour les curseurs pour refléter la pose choisie
+    sliders.querySelectorAll('input[type=range]').forEach((r, i) => {
+      const key = PARAMS[i][0];
+      r.value = manual[key];
+      r.nextElementSibling.textContent = Number(manual[key]).toFixed(2);
+    });
+  };
+  emotionsEl.append(b);
+}
+
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

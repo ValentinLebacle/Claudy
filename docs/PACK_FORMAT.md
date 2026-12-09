@@ -41,7 +41,14 @@ version: 0.1.0              # version du pack (semver)
 format: 1                   # version du format de ce fichier
 proto: 1                    # version du protocole USB requise
 author: nom ou pseudo       # facultatif
+style:                      # facultatif, valeurs par défaut entre parenthèses
+  eye_shape: square         # square | round (round)
+  pupils: false             # true | false (true)
 ```
+
+Sans pupille (`pupils: false`), le paramètre `eyes.pupil` ne dessine pas de point : il décale le bloc de l'œil dans la direction du regard. Le regard reste donc visible.
+
+`style` ne change pas les paramètres de pose : c'est un réglage de rendu du pack. Le pack du Claudy mini utilise `square` (ADR-017).
 
 Le firmware refuse un pack dont `format` ou `proto` ne correspond pas à ce qu'il lit.
 
