@@ -49,6 +49,10 @@ Règles :
 | ADR-019 | Éléments du visage à la demande selon l'émotion | À valider |
 | ADR-020 | Déclencheurs : veille, processus, présence | À valider (veille et processus) / Présence reportée |
 | ADR-021 | Capteur de présence PIR sur la carte | Abandonné pour la V1 (aucun capteur sur la carte) |
+| ADR-022 | Texte court affiché sur l'écran (commande `SAY`) | À valider |
+| ADR-023 | Bouton physique sur la carte, envoyé au PC | À valider |
+| ADR-024 | Les connecteurs peuvent écouter des événements (`listens`) | À valider |
+| ADR-025 | Événements de stats PC, rares et adaptés à l'usage | À valider |
 
 ---
 
@@ -296,6 +300,137 @@ Conséquences :
   - Aucune donnée de présence ne sort de la carte.
   - Le capteur réagit aussi aux animaux et aux mouvements d'air : le comportement réel sera à régler sur matériel (durée, sensibilité).
 
+## ADR-022 — Texte court affiché sur l'écran de Claudy
+
+- **Statut** : À valider (demande de l'utilisateur : afficher le nom d'un avion qui survole une zone)
+- **Contexte** : Certaines intégrations doivent afficher une information courte que le visage seul ne peut pas exprimer, par exemple l'indicatif et le type d'un avion. Jusqu'ici, `EVT <id> [arg]` ne transporte qu'un entier, et le firmware ne dessine que le visage.
+- **Décision proposée** :
+  - Nouvelle commande `SAY <ttl-s> <prio> <texte>`, ajout compatible au protocole 1. Détail dans [PROTOCOL.md](PROTOCOL.md) §4.7.
+  - Texte ASCII imprimable, 40 caractères au plus, `|` pour un retour à la ligne (2 lignes au plus).
+  - Rendu : un bandeau en bas de la grille 80×80, police pixel 4×6 intégrée au firmware (environ 19 caractères par ligne). Le visage reste animé au-dessus. Le texte ne recouvre jamais les yeux.
+  - Écran confirmé par l'utilisateur : LCD TFT IPS 1,54 pouce, 240×240, pilote ST7789V, en SPI. Après agrandissement ×3, un caractère mesure 12×18 pixels réels, soit environ 2 mm de large.
+  - Le texte suit les priorités et la file à un élément de l'ADR-009. Il disparaît à la fin de son `ttl`.
+  - Un avion est un événement rare et spontané : son texte et sa réaction utilisent la priorité **60** (alerte). Il interrompt donc les réactions normales, mais pas les événements système (90). Choix de l'utilisateur.
+  - Le texte est une donnée de présentation, ni une image ni une animation : le principe 2 d'[ARCHITECTURE.md](ARCHITECTURE.md) §1 est respecté. Le cœur relaie le texte sans l'interpréter.
+- **Conséquences** :
+  - Une police d'environ 300 octets (ASCII 32 à 126) est ajoutée au firmware.
+  - Pas d'accents : les connecteurs doivent les retirer avant l'envoi.
+  - Un firmware qui ne connaît pas `SAY` répond `ERR UNKNOWN_CMD`. Le cœur l'ignore, et l'événement associé joue quand même sa réaction.
+  - Resservira pour d'autres intégrations (rappel d'agenda, résultat de build).
+
+## ADR-023 — Bouton physique sur la carte, envoyé au PC
+
+- **Statut** : À valider (idée de l'utilisateur ; c'est le bouton évoqué dans l'ADR-021). Précisé par l'utilisateur : un seul bouton, simple contact.
+- **Contexte** : L'utilisateur veut appuyer sur un bouton de Claudy pour déclencher une action sur le PC, par exemple afficher le détail de l'avion affiché.
+- **Décision proposée** :
+  - **Un seul bouton**, contact simple entre une broche GPIO et la masse, avec pull-up interne. Broche à choisir sur le schéma de la Super Mini, en évitant les broches de démarrage (GPIO2, GPIO8, GPIO9).
+  - Anti-rebond de 30 ms. Un appui = un message. Pas d'appui long ni de double appui en V1. Ils pourront être ajoutés plus tard comme argument optionnel, sans casser le protocole (ADR-012).
+  - Message spontané de la carte vers le PC : `INPUT btn=1`. Détail dans [PROTOCOL.md](PROTOCOL.md) §4.8.
+  - Le cœur le traduit en événement générique `device.button.press`, déclaré dans `schema/events.yaml`. Le cœur ne sait pas à quoi sert le bouton.
+  - Retour visuel local : la carte joue un petit clin d'œil à l'appui, même sans PC (principe 1).
+- **Conséquences** :
+  - Premier message spontané de la carte hors `STATUS` et `HELLO` : le cœur doit lire les lignes non sollicitées.
+  - Les connecteurs reçoivent cet événement grâce à l'ADR-024.
+
+## ADR-024 — Les connecteurs peuvent écouter des événements
+
+- **Statut** : À valider
+- **Contexte** : Le cœur n'envoyait aux connecteurs que `hello` et `stop`. Pour réagir au bouton (ADR-023) ou à l'état du PC (ADR-020), un connecteur doit pouvoir recevoir des événements.
+- **Décision proposée** :
+  - Champ optionnel `listens` dans `plugin.yaml`, ajout compatible à l'API connecteur 1. Détail dans [ARCHITECTURE.md](ARCHITECTURE.md) §5.
+  - Le cœur transmet ces événements sur l'entrée standard du connecteur, au même format que ceux qu'il émet.
+  - Un connecteur ne reçoit que les événements qu'il a déclarés. Si plusieurs connecteurs écoutent le même événement, tous le reçoivent.
+- **Conséquences** :
+  - Le cœur reste sans connaissance des applications. Ce que fait le bouton est décidé dans le connecteur.
+  - Premier usage prévu : le connecteur `planes` (avions au-dessus d'une zone). Sur appui du bouton, il ouvre la page Flightradar24 de l'avion affiché dans le navigateur par défaut. Il se met en pause quand la session est verrouillée.
+  - **Pas d'interface de gestion** (choix de l'utilisateur) : tout se passe sur le PC Windows, le retour visuel côté PC renvoie vers un service existant (ici Flightradar24) plutôt qu'une fenêtre à nous. Les réglages restent dans des fichiers de configuration.
+
+## ADR-025 — Événements de stats PC, rares et adaptés à l'usage
+
+- **Statut** : À valider (demande de l'utilisateur : des événements tirés des stats du PC, qui restent des événements et pas une normalité ; seuils adaptés à l'usage réel, universel et purement logiciel)
+- **Contexte** : RAM, CPU, GPU, disque, réseau… changent en permanence. Réagir à chaque variation transformerait Claudy en jauge qui s'agite sans arrêt, et un seuil fixe qui convient à un PC se déclenche tout le temps sur un autre. Il faut que Claudy ne réagisse qu'à ce qui est **inhabituel pour ce PC-là**, sans capteur ni pilote tiers, et sans boucle de réactions.
+- **Décision proposée** :
+
+**1. Un connecteur `sysstats`.** Processus séparé (ADR-007). Il lit uniquement des sources Windows standard, sans pilote ni logiciel tiers, et fonctionne sur n'importe quel PC Windows. Une source absente (pas de batterie, pas de GPU compatible) est désactivée toute seule. Le cœur ne sait rien des stats (principe 5). Lecture des compteurs toutes les **5 s**, pas plus ; tout ce qui peut être notifié par Windows (réseau, alimentation, journal d'événements) est écouté au lieu d'être scruté (principe 6).
+
+**2. Sources de stats retenues** (toutes logicielles, disponibles sur tout Windows 10/11) :
+
+| Source | Mesure | Origine Windows | Type |
+|---|---|---|---|
+| CPU | utilisation totale | compteur de performance « Processor Information » | scruté |
+| CPU | bridage (fréquence limitée par la chauffe ou l'alimentation) | compteur « % Performance Limit » | scruté, à vérifier |
+| Mémoire | RAM utilisée, mémoire engagée (commit) | `GlobalMemoryStatusEx`, compteur « Memory » | scruté |
+| GPU | utilisation, mémoire vidéo dédiée | compteurs « GPU Engine » et « GPU Adapter Memory » (pilotes WDDM 2 et plus) | scruté |
+| Disque | espace libre par volume fixe | `GetDiskFreeSpaceEx` | scruté (toutes les 5 min) |
+| Disque | activité (temps occupé) | compteur « PhysicalDisk » | scruté |
+| Réseau | connexion perdue / revenue | notifications de connectivité Windows | notifié |
+| Réseau | débit reçu et envoyé | compteur « Network Interface » | scruté |
+| Alimentation | niveau de batterie, chargeur branché | `GetSystemPowerStatus` et notifications d'alimentation | notifié, si batterie présente |
+| Système | durée depuis le démarrage | `GetTickCount64` | scruté (toutes les heures) |
+| Système | redémarrage demandé par Windows Update | clé de registre standard | scruté (toutes les heures) |
+| Plantages | application qui plante, pilote graphique réinitialisé, arrêt brutal précédent | journal d'événements Windows (abonnement) | notifié |
+
+Les plantages ne transmettent qu'une **catégorie**, jamais le nom de l'application (principe de l'ADR-020).
+
+**3. Seuils adaptatifs : « inhabituel pour ce PC ».**
+- Pour chaque mesure, le connecteur tient un **profil d'usage** : un histogramme des valeurs moyennées sur 60 s, avec un vieillissement exponentiel (demi-vie jusqu'à 7 jours, voir plus bas). Il pèse quelques Ko et est enregistré dans un fichier local, sur le PC uniquement.
+- Seuil d'entrée = **percentile 99,5** du profil (la valeur dépassée environ 7 minutes par jour). Seuil de sortie = **percentile 95**.
+- Chaque seuil adaptatif est borné par un **plancher** et un **plafond** fixes. Exemple CPU : jamais sous 60 %, jamais au-dessus de 95 %. Un PC presque toujours au repos ne réagit donc pas à 25 %, et un PC toujours chargé réagit quand même à la saturation.
+- **Démarrage court, puis ajustement continu** (demande de l'utilisateur, comme la consommation moyenne d'une voiture) :
+  - Pendant les **10 premières minutes** de mesure (premier lancement ou profil effacé), les événements adaptatifs sont muets. Seuls les seuils critiques fixes (point 4) fonctionnent. Une première moyenne est alors calculée.
+  - Ensuite, le seuil part **prudent** et se rapproche peu à peu du profil mesuré : seuil = c × P99,5 + (1 − c) × plafond, où la confiance c = heures mesurées ÷ 24, limitée à 1. Au début, seules les grosses charges déclenchent un événement ; après une journée d'usage, le seuil suit entièrement le profil.
+  - L'oubli s'allonge avec l'âge du profil : la demi-vie vaut la durée déjà mesurée, jusqu'à 7 jours. Les premières heures pèsent donc vite, puis le profil se stabilise et continue de s'ajuster en permanence.
+- **Auto-régulation** : si un événement adaptatif dépasse son plafond quotidien 3 jours de suite, son percentile d'entrée monte d'un cran (99,5 → 99,8 → 99,9). Ce qui devient fréquent devient, par construction, la normalité.
+- **Contextes** : le profil GPU est tenu séparément pendant un jeu (catégorie « jeu » de l'ADR-020). Un GPU à 100 % en jeu n'est donc pas comparé à un usage bureautique.
+
+**4. Seuils critiques fixes.** Certaines situations sont un vrai problème, quelle que soit l'habitude : RAM ≥ 95 % pendant 20 s, disque système < 5 % ou < 10 Go, batterie ≤ 10 % sans chargeur. Elles gardent un seuil fixe et ne s'adaptent pas.
+
+**5. Filtres anti-normalité, appliqués à chaque événement** :
+1. **Durée de maintien** : la condition doit durer (en général 60 s, 20 s pour la RAM critique). Un pic court n'est rien.
+2. **Hystérésis** : seuil de sortie plus bas que le seuil d'entrée, avec une durée de maintien en sortie aussi. Pas d'oscillation.
+3. **Réarmement** : après un événement, retour sous le seuil de sortie **et** délai minimal avant de pouvoir le redéclencher.
+4. **Plafond par jour** et par événement. Au-delà, l'événement est muet jusqu'au lendemain.
+5. **Budget global** : 4 réactions « stats » par heure au plus, toutes sources confondues. Les événements critiques (prio 60) passent toujours.
+6. **Grâce** : 2 minutes de silence après le démarrage, le réveil ou le déverrouillage, car tout est chargé à ce moment-là.
+7. **Pause** quand la session est verrouillée ou en veille (`listens`, ADR-024).
+
+**6. Un état = une humeur, une transition = une animation.** Une charge qui dure (CPU, GPU, disque) change l'humeur de base (`mood`) le temps qu'elle dure, via une paire d'événements `…high` / `…normal`. Seule l'entrée dans l'état joue une réaction. Claudy ne rejoue jamais une animation en boucle tant que l'état persiste.
+
+**7. Liste des événements, classés par rareté.** Valeurs de départ, toutes modifiables dans le fichier de configuration.
+
+| Rareté | Événement | Seuil | Sortie | Réarmement / plafond | Prio | Réaction suggérée |
+|---|---|---|---|---|---|---|
+| Rare | `system.ram.critical` | fixe : ≥ 95 % pendant 20 s | < 88 % | 30 min / 3 par jour | 60 | alerte |
+| Rare | `system.disk.low` | fixe : volume système < 5 % ou < 10 Go | > 8 % | 1 par jour | 60 | alerte |
+| Rare | `system.battery.critical` | fixe : ≤ 10 % sans chargeur | chargeur ou > 15 % | 1 par décharge | 60 | alerte |
+| Rare | `system.crash.app` | une application a planté (journal) | — | 10 min / 5 par jour | 30 | surprise |
+| Rare | `system.crash.gpu` | pilote graphique réinitialisé (journal) | — | 10 min | 60 | étourdi |
+| Rare | `system.crash.unexpected` | le PC s'était arrêté brutalement (vu au démarrage) | — | 1 par démarrage | 30 | soulagé |
+| Occasionnel | `system.cpu.high` / `.normal` | adaptatif, plancher 60 %, plafond 95 %, 60 s | P95 pendant 30 s | 20 min / 4 par jour | 30 | humeur « effort » |
+| Occasionnel | `system.cpu.throttled` | bridage fort pendant 60 s (à vérifier sur matériel) | fin du bridage | 30 min / 2 par jour | 30 | a chaud |
+| Occasionnel | `system.gpu.high` / `.normal` | adaptatif (profil par contexte), plancher 60 % | P95 pendant 30 s | 20 min / 4 par jour | 30 | humeur « effort » |
+| Occasionnel | `system.vram.high` | adaptatif, plancher 80 % | P95 | 30 min / 3 par jour | 30 | petite réaction |
+| Occasionnel | `system.ram.high` | adaptatif, plancher 75 %, plafond 92 % | P95 | 30 min / 3 par jour | 30 | petite réaction |
+| Occasionnel | `system.disk.busy` / `.normal` | adaptatif, plancher 80 % occupé, 60 s | P95 pendant 30 s | 20 min / 4 par jour | 30 | humeur « effort » |
+| Occasionnel | `system.net.lost` / `.back` | plus de réseau pendant 30 s | réseau revenu | 10 min | 30 | inquiet, puis soulagé |
+| Occasionnel | `system.net.heavy` | débit adaptatif (gros téléchargement), 60 s | P95 | 30 min / 3 par jour | 10 | curieux |
+| Clin d'œil | `system.uptime.long` | allumé depuis 7 jours | redémarrage | 1 par semaine | 10 | bâillement |
+| Clin d'œil | `system.update.pending` | Windows demande un redémarrage depuis 24 h | redémarrage | 1 par jour | 10 | regard insistant |
+| Clin d'œil | `system.power.plugged` / `.unplugged` | chargeur branché / débranché | — | 5 min | 10 | petit signe |
+| Jamais | usage instantané, valeurs dans le profil habituel, pics courts | | | | — | aucun événement |
+
+- L'argument de `EVT` (0 à 255) porte la valeur utile, par exemple 96 pour 96 %. Il est facultatif.
+- Le connecteur fait la **détection** (seuils, hystérésis, plafonds). Le `rules.yaml` du pack décide seulement de la **présentation** (animation, humeur, `cooldown` d'affichage).
+- **Pas d'interface de gestion** : seuils, planchers, plafonds et sources actives sont dans `connectors/sysstats/config.yaml`. Le profil d'usage est un fichier séparé, qu'on peut effacer pour relancer l'apprentissage.
+
+- **Conséquences** :
+  - Universel : aucun réglage n'est nécessaire. Claudy réagit après 10 minutes avec des seuils prudents, puis chaque PC affine sa propre normalité en continu. Les sources absentes se désactivent seules.
+  - Claudy réagit à quelques événements par jour au plus, même sur un PC très sollicité.
+  - Les températures ne font pas partie de la V1 : Windows ne les donne pas de façon fiable sans pilote tiers. Le bridage du CPU sert d'indicateur indirect de la chauffe.
+  - Les 22 événements ci-dessus doivent être ajoutés à `schema/events.yaml` (ADR-008) avant usage.
+  - Les données de profil et les mesures restent sur le PC. Rien n'est envoyé à la carte hors des événements.
+  - Les valeurs (percentiles, planchers, durées) sont des valeurs de départ : à régler après quelques semaines d'usage réel.
+
 ---
 
 ## Questions ouvertes
@@ -308,6 +443,11 @@ Conséquences :
 | Bibliothèques série et icône de barre des tâches pour Go | ADR-006 |
 | Valeur de quantification finale (1/127 ou 1/100) | PACK_FORMAT.md §12 |
 | Durée de l'inactivité avant `system.idle.long` | ARCHITECTURE.md §11 |
+| Broche du bouton sur la Super Mini | ADR-023 |
+| Lisibilité de la police 4×6 agrandie ×3 sur l'écran 1,54 pouce | ADR-022 |
+| Format exact du lien Flightradar24 (par indicatif ou par immatriculation) | ADR-024 |
+| Disponibilité réelle du compteur de bridage CPU (« % Performance Limit ») sur le PC | ADR-025 |
+| Réglage des percentiles et planchers après quelques semaines d'usage | ADR-025 |
 
 ## Structure du développement
 

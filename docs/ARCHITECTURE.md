@@ -52,7 +52,8 @@ Ces règles tranchent les conflits. Quand une décision est difficile, on appliq
 | `state` | Machine à états (BOOT, IDLE, REACT, SLEEP, DISCONNECTED) et humeur | Aucun dessin |
 | `anim` | Joue les animations : interpolation des poses, couches, durées | Ne connaît pas le nom des événements, seulement les identifiants |
 | `pose` | Représente un visage comme un jeu de paramètres | Aucun accès à l'écran |
-| `render` | Dessine la grille 80×80, agrandit ×3 vers l'écran, ne redessine que les zones modifiées | Aucune logique de jeu |
+| `render` | Dessine la grille 80×80, agrandit ×3 vers l'écran, ne redessine que les zones modifiées. Dessine aussi le bandeau de texte (ADR-022) | Aucune logique de jeu |
+| `input` | Lit le bouton, anti-rebond, envoie `INPUT` (ADR-023) | Ne sait pas à quoi sert le bouton |
 | `store` | Lit et écrit les packs en flash, vérifie leur intégrité | N'interprète pas les animations |
 | `display` | Pilote le ST7789 (SPI) | Ne sait pas ce qu'il affiche |
 
@@ -208,6 +209,7 @@ events:                     # liste fermée : tout autre événement est rejeté
   - claude.response.ok
   - claude.response.error
 permissions: []             # ex. network, filesystem:read, credentials
+listens: []                 # optionnel (ADR-024) : événements reçus du cœur, ex. device.button.press
 ```
 
 Le cœur n'autorise que les événements déclarés. Les `permissions` sont affichées à l'installation. Elles documentent l'intention, elles ne sont pas un bac à sable en v1.
@@ -218,6 +220,8 @@ Le cœur n'autorise que les événements déclarés. Les `permissions` sont affi
 
 - Cœur → connecteur : `{"type":"hello","api":1}` au démarrage, puis `{"type":"stop"}` à l'arrêt.
 - Connecteur → cœur : `{"type":"hello","id":"claude","version":"0.1.0"}` puis `{"type":"event", ...}`.
+- Cœur → connecteur (ADR-024) : les événements déclarés dans `listens`, au même format, par exemple `{"type":"event","name":"device.button.press","ts":1733760000000,"data":{}}`.
+- Connecteur → cœur (ADR-022) : `{"type":"say","text":"AFR1234|A320","ttl":20,"priority":60}`. Le cœur le relaie en `SAY` sans l'interpréter.
 
 Un connecteur qui ne répond pas à `hello` est arrêté et signalé. Un connecteur qui plante est redémarré au plus 3 fois par heure, puis désactivé avec un message.
 

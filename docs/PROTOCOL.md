@@ -40,6 +40,7 @@ Toute commande reçue reçoit une réponse de l'un de ces trois types :
 | `OK <commande>` | Commande acceptée et exécutée |
 | `ERR <code> [détail]` | Commande refusée. `code` est un mot court (voir §7). |
 | `STATUS …` | Information envoyée par l'ESP32 de sa propre initiative (état, pong) |
+| `INPUT …` | Action physique sur la carte, envoyée de sa propre initiative (§4.8). Le PC n'y répond pas. |
 
 Les réponses suivent le même format de ligne et portent elles aussi un CRC.
 
@@ -114,6 +115,34 @@ STATUS
 
 Réponse : `STATUS fw=… proto=1 pack=… state=… uptime=<secondes>`. Utile pour le diagnostic.
 
+### 4.7 Texte affiché (ADR-022)
+
+```
+SAY <ttl-s> <prio> <texte>
+```
+
+- `<ttl-s>` : durée d'affichage en secondes, de 1 à 60.
+- `<prio>` : priorité, sur l'échelle de ARCHITECTURE.md §3.3. Un texte de priorité inférieure ou égale à celui affiché attend dans la file à un élément.
+- `<texte>` : tout le reste de la ligne. ASCII imprimable (32 à 126), **40 caractères au plus**. `|` force un retour à la ligne, 2 lignes au plus.
+- Réponse : `OK SAY`, `ERR TEXT_TOO_LONG` ou `ERR BAD_FORMAT`.
+
+Exemple : `SAY 20 60 AFR1234|A320 F-GKXA*…`
+
+Le texte s'affiche dans un bandeau en bas de l'écran et ne bloque jamais l'animation du visage. Un firmware sans cette commande répond `ERR UNKNOWN_CMD` : le PC continue sans texte.
+
+### 4.8 Entrées physiques (ADR-023)
+
+Envoyé par l'ESP32 de sa propre initiative :
+
+```
+INPUT btn=<n>
+```
+
+- `btn` : numéro du bouton, à partir de 1. La V1 n'a qu'un bouton : `btn=1`.
+- Un appui (après anti-rebond) produit une ligne. Un type d'appui (long, double) pourra être ajouté plus tard en argument optionnel.
+
+Le PC ne répond pas. Le cœur le traduit en événement `device.button.press`. Un PC qui ne connaît pas `INPUT` ignore la ligne.
+
 ## 5. Ordre des opérations côté PC
 
 1. Ouvrir le port série. Laisser à la carte le temps de démarrer après l'ouverture du port (court délai, ou attente d'une ligne `HELLO` non sollicitée de sa part).
@@ -147,6 +176,7 @@ Si le transfert de pack est trop lent en pratique, le passage au binaire est pr�
 | `PACK_SEQ <attendu>` | Bloc reçu hors ordre. |
 | `PACK_CRC` | Pack corrompu. L'ancien pack reste actif. |
 | `BUSY` | Une opération longue est en cours. |
+| `TEXT_TOO_LONG` | Texte de `SAY` au-delà de 40 caractères ou de 2 lignes. |
 
 Règle : **une erreur n'arrête jamais l'animation.** Le visage continue de vivre quoi qu'il arrive sur le lien.
 
