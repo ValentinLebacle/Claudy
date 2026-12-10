@@ -1,0 +1,13 @@
+# Fichiers de compilation PlatformIO (générés à chaque build)
+.pio/
+firmware/.pio/
+
+# Éditeurs et système
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# Sorties de compilation Go (cœur Windows, à venir)
+host/bin/
+*.exe
