@@ -581,6 +581,7 @@ Les plantages ne transmettent qu'une **catégorie**, jamais le nom de l'applicat
 | Lien de suivi préféré (adsb.lol par défaut, Flightradar24 par indicatif possible) et clé API adsb.lol | ADR-030 |
 | Disponibilité réelle du compteur de bridage CPU (« % Performance Limit ») sur le PC | ADR-025 |
 | Réglage des percentiles et planchers après quelques semaines d'usage | ADR-025 |
+| Durée soutenue (20 s) et délai entre deux excitations (15 min) du connecteur stats PC | ADR-041 |
 
 ## Structure du développement
 
@@ -627,3 +628,50 @@ Règle : **un changement de format ou de protocole commence par une ADR et une m
 - **À concevoir au moment de le coder** : format du fichier d'animation d'un plugin et son validateur ; commande de protocole pour transmettre une définition (taille, CRC, réponse) ; identifiants dynamiques par plugin (pas de collision avec les animations intégrées) ; budget mémoire réservé sur la carte ; renvoi après reconnexion ou redémarrage de la carte ; limites (nombre de clés, de formes, durée) pour qu'un plugin ne puisse pas bloquer la carte.
 - **Conséquences** : un plugin inédit s'installe sans reflasher la carte. Le firmware ne grossit qu'avec les animations de base. Le moteur d'animation actuel (clés + accessoires en données) est déjà compatible : seule la provenance des données change.
 
+
+---
+
+## ADR-041 — Connecteur stats PC : Claudy « s'excite » quand le PC est à fond
+
+- **Statut** : Accepté (2026-12-11, demande de l'utilisateur : « il se met à aller à fond, ou il brûle […] mais il s'excite », en affichant la stat ; seuils appris sur l'usage habituel du PC, comme prévu par l'ADR-025). Choix faits sans l'utilisateur, à relire au bilan du soir.
+- **Contexte** : L'ADR-025 décrit un futur connecteur `sysstats` complet (22 événements, profils, plafonds). Celui-ci en est la **première tranche** : CPU, GPU et RAM seulement, une seule réaction (l'excitation), et la version allégée des seuils adaptatifs de l'ADR-025 §3.
+- **Décision** :
+
+**1. Connecteur `connectors/pcstats`** (source `host/cmd/pcstats-connector`), processus séparé comme les autres (ADR-007). Mesure toutes les **2 s**, sans logiciel ni pilote tiers :
+
+| Mesure | Source Windows | Sur ce PC (2026-12-11) |
+|---|---|---|
+| CPU | `GetSystemTimes` (écart entre deux mesures) | fonctionne |
+| RAM | `GlobalMemoryStatusEx` (`dwMemoryLoad`, % de mémoire physique utilisée) | fonctionne |
+| GPU | compteurs PDH « GPU Engine / Utilization Percentage », ajoutés par leur nom anglais (`PdhAddEnglishCounterW`, indépendant de la langue de Windows). Valeur = moteur le plus chargé, tous processus additionnés, comme le Gestionnaire des tâches | fonctionne (Intel UHD + RTX 3060 Laptop, 195 instances) |
+| GPU, repli | `nvidia-smi --query-gpu=utilization.gpu` si PDH ne répond pas | présent, non utilisé (PDH suffit) |
+
+Une source qui ne répond pas est désactivée et signalée une fois dans le journal ; les autres continuent.
+
+**2. Seuils appris sur l'usage du PC** (ADR-025 §3, version allégée) :
+- Chaque mesure a un **profil** : histogramme (0 à 100 %) des moyennes sur 60 s, avec oubli exponentiel ; demi-vie = durée déjà mesurée, entre 1 h et 7 jours. Enregistré dans `connectors/pcstats/profile.json` (toutes les 10 min et à l'arrêt) ; l'effacer relance l'apprentissage.
+- **Seuil d'entrée** = c × P99,5 + (1 − c) × plafond, borné entre plancher et plafond ; confiance c = heures mesurées ÷ 24, au plus 1. Au premier lancement, le seuil est donc le plafond (prudent), puis il suit le profil en une journée. Le silence total des 10 premières minutes de l'ADR-025 n'est pas repris : un seuil au plafond le rend inutile.
+- **Seuil de sortie** = seuil d'entrée − 10 points (au lieu du P95 de l'ADR-025 : plus simple, même effet d'hystérésis).
+- Planchers et plafonds : CPU 60–95 %, GPU 60–95 %, RAM 75–92 % (ceux de l'ADR-025).
+- **Charge soutenue** : au-dessus du seuil d'entrée pendant **20 s** d'affilée (la proposition était 10 s : trop court, une compilation ou un chargement de page suffisent ; l'ADR-025 dit 60 s pour une humeur, mais une excitation doit coller au moment).
+
+**3. Anti-normalité** :
+- **15 min au moins entre deux réactions**, toutes mesures confondues (soit 4 par heure au plus, le budget de l'ADR-025). Une mesure ne peut redéclencher qu'après être repassée sous son seuil de sortie.
+- **Grâce** de 2 min après le démarrage du connecteur, le réveil et le déverrouillage (tout est chargé à ce moment-là).
+- **Pause** pendant le verrouillage et la veille (`listens`, ADR-024).
+- Plusieurs mesures au-dessus en même temps : la plus haute par rapport à son seuil est affichée.
+
+**4. Note** : animation `overdrive`, texte de la stat au moment du déclenchement (`CPU 97 %`, `GPU 99 %`, `RAM 93 %`), **priorité 25** (au-dessus du clin d'œil incognito à 20, sous les avions à 30 et les alertes à 60), **ttl 30 s**, non actionnable. Clé = la mesure (`cpu`, `gpu`, `ram`). Le texte n'est pas mis à jour pendant l'affichage (ce serait rejouer l'animation).
+
+**5. Rendu (firmware)** : animation `ANIM_OVERDRIVE` = **12**, accessoire `PROP_FLAMES` = **8** (numéros réservés pour cette branche).
+- Environ 3 s : yeux écarquillés, sourcils levés, grand sourire bouche ouverte ; Claudy **tremble** (le regard vibre de gauche à droite toutes les 60 ms, ce qui fait trembler tout le bloc des yeux) ; trois **flammes** jaillissent du haut de la tête et vacillent (l'accessoire saute d'un pixel toutes les 120 ms).
+- Ensuite les flammes restent en **costume** tant que la note est affichée.
+- **Quand la charge redescend** sous le seuil de sortie, le connecteur envoie `clear` : les flammes s'éteignent et Claudy reprend sa vie au repos. Sinon la note s'en va seule au bout de 30 s, même si le PC reste chargé (c'est une réaction, pas une jauge ; l'ADR-025 §6 réserve l'état durable à une future humeur « effort »).
+- Pour garder un petit diff pendant que d'autres branches remplissent les numéros 7 à 11 et 4 à 7, l'animation 12 et l'accessoire 8 sont déclarés dans un fichier à part (`firmware/src/overdrive.h`), et `findAnim` / `findProp` les cherchent avant leurs tables. À la fusion, on pourra les replier dans les tables.
+
+**6. Confidentialité** : les mesures et le profil restent sur le PC ; seul le texte de la note (`CPU 97 %`) part vers la carte, par USB. Pas de réseau, aucun nom de processus lu ni journalisé.
+
+- **Conséquences** :
+  - Sur un PC très chargé tous les jours (jeux, rendus), le profil remonte le seuil vers le plafond : Claudy ne s'excite plus que pour l'exceptionnel, comme voulu par l'ADR-025.
+  - Le nom `overdrive` est ajouté à la table `Anims` du cœur (`host/internal/core/router.go`), comme `pilot` et `incognito`.
+  - Valeurs de départ, à régler après usage : durée soutenue, délai entre réactions, planchers, plafonds (`config.yaml`).
