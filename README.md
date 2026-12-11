@@ -48,6 +48,11 @@ des yeux, met sa casquette et affiche l'indicatif. Un appui ouvre le suivi du vo
 - **Incognito** (`connectors/incognito`) : détecte une fenêtre de navigation privée
   (Chrome, Edge, Firefox). Rien ne sort du PC, les titres des pages ne sont ni gardés
   ni journalisés.
+- **Mode Gen Z** (`connectors/genz`) : clins d'œil de 5 s selon ce qui est tapé :
+  « quoi » → **FEUR**, 45 s de frappe continue → **BOOOORING**, « 67 » tapé ou batterie
+  qui passe à 67 % → Claudy fait le geste « 67 » des deux mains. Au moins 2 min entre
+  deux clins d'œil. Crochet clavier global, mais seules les 4 dernières touches sont
+  gardées en mémoire : rien n'est enregistré, journalisé ni envoyé (ADR-036).
 
 Les plugins sont des programmes séparés, ajoutés en déposant un dossier dans
 `connectors/`. Ils parlent au cœur en JSON, une ligne par message.
@@ -71,7 +76,7 @@ Les plugins sont des programmes séparés, ajoutés en déposant un dossier dans
  PC Windows                                              ESP32-C3
 ┌──────────────────────────────────────────┐            ┌──────────────────────┐
 │ plugins (un processus chacun)            │            │ vie au repos, humeurs│
-│  avions · incognito · …                  │            │ animations, costumes │
+│  avions · incognito · Gen Z · …          │            │ animations, costumes │
 │        │ JSON (stdin/stdout)             │   USB      │ file de notes        │
 │        ▼                                 │  série     │ bouton               │
 │ cœur claudy.exe ─ routeur, humeurs du PC ├───────────►│ écran 240×240        │
@@ -105,6 +110,7 @@ cd host
 go build -o bin/claudy.exe ./cmd/claudy
 go build -o ../connectors/planes/planes.exe ./cmd/planes-connector
 go build -o ../connectors/incognito/incognito.exe ./cmd/incognito-connector
+go build -o ../connectors/genz/genz.exe ./cmd/genz-connector
 ```
 
 **3. Lancer**, depuis la racine du dépôt :
@@ -134,7 +140,7 @@ centre (`lat`, `lon`), rayon (`radius_km`), heures d'utilisation par jour (`acti
 ## Et ensuite
 
 - Câbler et piloter le vrai écran ST7789.
-- Plugins : Grafana (alerte critique), rendez-vous Teams / calendrier, mode « Gen Z ».
+- Plugins : Grafana (alerte critique), rendez-vous Teams / calendrier.
 - Animations fournies par les plugins, en plus de celles du firmware (ADR-034).
 - Mode « sortie d'usine » avec un premier réveil spécial, humeur « seul » quand le PC
   ne répond plus.

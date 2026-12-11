@@ -5,32 +5,6 @@ idée retenue devient un ADR dans [DECISIONS.md](DECISIONS.md) au moment de la c
 
 ---
 
-## Plugin « mode Gen Z »
-
-Idées de l'utilisateur (2026-12-11). Des clins d'œil courts, comme le déguisement
-incognito (ADR-033) : quelques secondes, pas un affichage permanent.
-
-| Déclencheur | Réaction de Claudy |
-|---|---|
-| Un message très long tapé au clavier depuis un moment | Affiche « BOOOORING » |
-| Les lettres q, u, o, i tapées d'affilée (« quoi ») | Affiche « FEUR » |
-| « 67 » tapé au clavier, ou batterie à 67 % | Claudy fait un « 67 » |
-
-Points à régler avant de le coder :
-
-- **Clavier et confidentialité** : il faut écouter le clavier de tout le PC (crochet
-  clavier Windows). Le plugin ne doit garder que le strict nécessaire en mémoire
-  (les 4 derniers caractères, une durée de frappe continue), ne rien enregistrer ni
-  journaliser, ne rien envoyer, et ignorer les champs de mot de passe si c'est
-  détectable. À écrire noir sur blanc dans l'ADR.
-- **« Message trop long »** : à définir. Par exemple, frappe presque continue
-  pendant plus de N secondes ou plus de N caractères sans pause.
-- **Batterie** : seulement sur un PC portable. Sur un fixe, pas de batterie, ce
-  déclencheur est sans effet.
-- **Rendu du « 67 »** : texte, animation dédiée (le geste « six-seven »), ou les deux.
-  À dessiner.
-- **Fréquence** : un délai minimum entre deux clins d'œil, pour ne pas lasser.
-
 ## Plugin rendez-vous (Teams, calendrier)
 
 Classique à prévoir : une notification avant une réunion Teams ou un rendez-vous
@@ -97,7 +71,7 @@ vérifier avec la batterie utilisée.
 ## Autres idées en attente
 
 - **Animations fournies par les plugins** : direction retenue, voir l'ADR-034 (mode hybride).
-  Les plugins « Gen Z » et rendez-vous en seraient les premiers utilisateurs naturels.
+  Le plugin rendez-vous en serait un premier utilisateur naturel (le « 67 » du mode Gen Z, ADR-036, a été intégré au firmware).
 
 - **Humeur « seul »** (2026-12-11) : sans aucun message du PC pendant environ 15 s
   (PC éteint, planté, app fermée), la carte prend d'elle-même une humeur « seul »

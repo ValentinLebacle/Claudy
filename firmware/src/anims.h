@@ -15,6 +15,8 @@ enum AnimId : uint8_t {
   ANIM_JOY = 4,
   ANIM_PILOT = 5,     // un avion traverse l'écran, Claudy le suit des yeux et met sa casquette
   ANIM_INCOGNITO = 6, // le déguisement lui tombe dessus, il regarde à droite et à gauche, l'air louche
+  // 7 : réservé (sortie d'usine, ADR-035, autre branche)
+  ANIM_SIXSEVEN = 8,  // « 67 » (mode Gen Z) : deux mains qui montent et descendent en alternance
   ANIM_COUNT
 };
 
@@ -114,6 +116,30 @@ static const PropTrack T_INCOGNITO[] = {
     {PROP_DISGUISE, 0, 700, 0, -40, 0, 0},  // tombe d'en haut sur le visage
 };
 
+// « 67 » (mode Gen Z, ADR-036), environ 2,7 s : deux mains sous le visage montent
+// et descendent en alternance (le geste « six-seven »), Claudy sourit et regarde
+// la main qui monte. Pas de costume : le texte « 67 » reste avec la note.
+static const ReactionKey K_SIXSEVEN[] = {
+    {150, Pose{1.0f, -0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
+    {450, Pose{1.0f, 0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
+    {750, Pose{1.0f, -0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
+    {1050, Pose{1.0f, 0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
+    {1350, Pose{1.0f, -0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
+    {1650, Pose{1.0f, 0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
+    {1950, Pose{1.0f, -0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
+    {2250, Pose{1.0f, 0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
+    {2700, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f}},
+};
+// Un temps de 600 ms : la main gauche (x 4) monte pendant que la droite (x 67)
+// descend, puis l'inverse. Haut : y 50, bas : y 60.
+#define HAND_BEAT(t)                                   \
+  {PROP_HAND, (t), (t) + 300, 4, 60, 4, 50},           \
+  {PROP_HAND, (t), (t) + 300, 67, 50, 67, 60},         \
+  {PROP_HAND, (t) + 300, (t) + 600, 4, 50, 4, 60},     \
+  {PROP_HAND, (t) + 300, (t) + 600, 67, 60, 67, 50}
+static const PropTrack T_SIXSEVEN[] = {HAND_BEAT(0), HAND_BEAT(600), HAND_BEAT(1200), HAND_BEAT(1800)};
+#undef HAND_BEAT
+
 struct AnimDef {
   const ReactionKey *keys;
   size_t count;
@@ -142,6 +168,9 @@ inline const AnimDef *findAnim(uint8_t id) {
       ANIM_DEF_PROPS(K_PILOT, T_PILOT, PROP_PILOT_CAP, 3200, FT_EYES),
       // Incognito : yeux seulement, la moustache tient lieu de bouche.
       ANIM_DEF_PROPS(K_INCOGNITO, T_INCOGNITO, PROP_DISGUISE, 700, FT_EYES),
+      {nullptr, 0, nullptr, 0, PROP_NONE, 0, FT_EYES},  // 7 : réservé (ADR-035)
+      // « 67 » : yeux et sourire, les mains font le reste.
+      ANIM_DEF_PROPS(K_SIXSEVEN, T_SIXSEVEN, PROP_NONE, 0, FT_EYES | FT_MOUTH),
   };
   if (id == ANIM_NONE || id >= ANIM_COUNT) return nullptr;
   return &table[id];

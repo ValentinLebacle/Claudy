@@ -23,6 +23,7 @@ var Anims = map[string]int{
 	"joy":       4,
 	"pilot":     5, // avion dans la zone : avion qui traverse + casquette d'aviateur (ADR-030)
 	"incognito": 6, // fenêtre de navigation privée : chapeau, lunettes, moustache (ADR-033)
+	"sixseven":  8, // mode Gen Z : « 67 » tapé ou batterie à 67 %, le geste des deux mains (ADR-036)
 }
 
 const (
