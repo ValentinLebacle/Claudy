@@ -20,6 +20,8 @@ var page []byte
 type Hub struct {
 	// OnMood impose une humeur depuis la page (tests) ; "" = retour à l'automatique.
 	OnMood func(mood string)
+	// OnFactory active (true) ou annule (false) le mode « sortie d'usine » (ADR-035).
+	OnFactory func(on bool)
 
 	mu       sync.Mutex
 	clients  map[chan string]struct{}
@@ -64,10 +66,7 @@ func (h *Hub) Serve(addr string) error {
 	})
 	mux.HandleFunc("GET /events", h.events)
 	mux.HandleFunc("POST /mood", func(w http.ResponseWriter, r *http.Request) {
-		// En-tête obligatoire : un autre site ne peut pas l'ajouter sans accord CORS,
-		// ce qui empêche une page web quelconque de piloter Claudy.
-		if r.Header.Get("X-Claudy") != "1" {
-			http.Error(w, "en-tête X-Claudy manquant", http.StatusForbidden)
+		if !fromPage(w, r) {
 			return
 		}
 		m := r.URL.Query().Get("m")
@@ -82,8 +81,32 @@ func (h *Hub) Serve(addr string) error {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	mux.HandleFunc("POST /factory", func(w http.ResponseWriter, r *http.Request) {
+		if !fromPage(w, r) {
+			return
+		}
+		on := r.URL.Query().Get("on")
+		if on != "0" && on != "1" {
+			http.Error(w, "on=0 ou on=1", http.StatusBadRequest)
+			return
+		}
+		if h.OnFactory != nil {
+			h.OnFactory(on == "1")
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	log.Printf("simulateur d'écran : http://%s/", addr)
 	return http.ListenAndServe(addr, mux)
+}
+
+// fromPage exige l'en-tête X-Claudy : un autre site ne peut pas l'ajouter sans accord
+// CORS, ce qui empêche une page web quelconque de piloter Claudy.
+func fromPage(w http.ResponseWriter, r *http.Request) bool {
+	if r.Header.Get("X-Claudy") != "1" {
+		http.Error(w, "en-tête X-Claudy manquant", http.StatusForbidden)
+		return false
+	}
+	return true
 }
 
 // events envoie le flux en Server-Sent Events.

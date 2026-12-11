@@ -36,6 +36,7 @@ enum PropId : uint8_t {
   PROP_PILOT_CAP = 1,  // casquette d'aviateur, lunettes relevées sur le bandeau
   PROP_PLANE = 2,      // petit avion vu de profil, nez vers la droite
   PROP_DISGUISE = 3,   // déguisement : chapeau, lunettes et moustache (navigation privée)
+  PROP_SPARKLES = 4,   // étincelles autour de la tête (premier réveil, ADR-035)
   PROP_COUNT
 };
 
@@ -99,6 +100,14 @@ static const Shape S_DISGUISE[] = {
     {SH_LINE, 56, 56, 2, -3},
 };
 
+// Étincelles (premier réveil, ADR-035) : cinq petites croix autour de la tête,
+// hors des yeux (y 28 à 48) et de la bouche (y 50 à 60).
+#define SPARK(x, y) {SH_LINE, (x) - 2, y, 4, 0}, {SH_LINE, x, (y) - 2, 0, 4}
+static const Shape S_SPARKLES[] = {
+    SPARK(10, 12), SPARK(70, 9), SPARK(40, 5), SPARK(6, 42), SPARK(74, 38),
+};
+#undef SPARK
+
 #define PROP_DEF(s, face) {s, (uint8_t)(sizeof(s) / sizeof(s[0])), face}
 
 inline const PropDef *findProp(uint8_t id) {
@@ -107,6 +116,7 @@ inline const PropDef *findProp(uint8_t id) {
       PROP_DEF(S_PILOT_CAP, true),
       PROP_DEF(S_PLANE, false),
       PROP_DEF(S_DISGUISE, true),
+      PROP_DEF(S_SPARKLES, true),
   };
   if (id == PROP_NONE || id >= PROP_COUNT) return nullptr;
   return &table[id];

@@ -31,6 +31,11 @@
   <button data-m="sleep">En veille</button>
   <button data-m="chill">Chill</button>
 </div>
+<div class="row" id="factory">
+  <span style="font-size:13px">Sortie d'usine (Ctrl+Alt+Maj+F) :</span>
+  <button data-on="1">Sortie d'usine</button>
+  <button data-on="0">Annuler</button>
+</div>
 <p class="help">Image calculée par la carte (build <code>c3-sim</code>) et redessinée ici, 240×240 comme l'écran ST7789.
 Le bouton BOOT de la carte joue le rôle du bouton de Claudy.</p>
 
@@ -191,6 +196,10 @@ document.getElementById('palette').onclick = e => {
 // Boutons de test : imposent une humeur (« Auto » rend la main à la détection réelle).
 for (const b of document.querySelectorAll('#moods button')) {
   b.onclick = () => fetch('/mood?m=' + b.dataset.m, { method: 'POST', headers: { 'X-Claudy': '1' } });
+}
+// Sortie d'usine (ADR-035) : Claudy s'endort « dans sa boîte » jusqu'au premier appui.
+for (const b of document.querySelectorAll('#factory button')) {
+  b.onclick = () => fetch('/factory?on=' + b.dataset.on, { method: 'POST', headers: { 'X-Claudy': '1' } });
 }
 requestAnimationFrame(render);
 </script>

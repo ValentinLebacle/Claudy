@@ -24,6 +24,12 @@ class BootAnim {
   // markReady() n'est pas rappelé. Le réveil rejoue la même séquence qu'au démarrage.
   void sleep(unsigned long now) { start(now); }
 
+  // Réveil immédiat, sans bâillement (premier réveil après la sortie d'usine, ADR-035).
+  void wakeNow() {
+    ready_ = true;
+    stage_ = BootStage::DONE;
+  }
+
   BootStage stage() const { return stage_; }
 
   // Pose à l'instant `now` (en millisecondes).

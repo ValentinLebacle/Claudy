@@ -1,9 +1,11 @@
 // Package syswatch signale le verrouillage de session et la mise en veille de Windows
-// (ADR-020, ADR-029), via une fenêtre cachée qui reçoit les messages du système.
+// (ADR-020, ADR-029), via une fenêtre cachée qui reçoit les messages du système,
+// ainsi que le raccourci global « sortie d'usine » Ctrl+Alt+Maj+F (ADR-035).
 package syswatch
 
 import (
 	"fmt"
+	"log"
 	"runtime"
 	"syscall"
 	"unsafe"
@@ -19,10 +21,11 @@ const (
 	Unlocked
 	Suspend
 	Resume
+	Factory // raccourci Ctrl+Alt+Maj+F
 )
 
 func (e Event) String() string {
-	return [...]string{"verrouillage", "déverrouillage", "mise en veille", "sortie de veille"}[e]
+	return [...]string{"verrouillage", "déverrouillage", "mise en veille", "sortie de veille", "raccourci sortie d'usine"}[e]
 }
 
 const (
@@ -34,6 +37,12 @@ const (
 	pbtApmResumeSuspend  = 0x7
 	pbtApmResumeAuto     = 0x12
 	notifyForThisSession = 0
+	wmHotkey             = 0x0312
+	modAlt               = 0x1
+	modControl           = 0x2
+	modShift             = 0x4
+	modNoRepeat          = 0x4000
+	hotkeyFactory        = 1
 )
 
 var (
@@ -49,6 +58,7 @@ var (
 	pDispatchMessageW  = user32.NewProc("DispatchMessageW")
 	pGetModuleHandleW  = kernel32.NewProc("GetModuleHandleW")
 	pWTSRegisterNotify = wtsapi32.NewProc("WTSRegisterSessionNotification")
+	pRegisterHotKey    = user32.NewProc("RegisterHotKey")
 )
 
 type wndClassEx struct {
@@ -100,6 +110,11 @@ func Run(handle func(Event)) error {
 				handle(Resume)
 			}
 			return 1 // TRUE : message traité
+		case wmHotkey:
+			if wParam == hotkeyFactory {
+				handle(Factory)
+			}
+			return 0
 		}
 		r, _, _ := pDefWindowProcW.Call(hwnd, m, wParam, lParam)
 		return r
@@ -121,6 +136,10 @@ func Run(handle func(Event)) error {
 	}
 	if r, _, err := pWTSRegisterNotify.Call(hwnd, notifyForThisSession); r == 0 {
 		return fmt.Errorf("WTSRegisterSessionNotification : %w", err)
+	}
+	// Raccourci global : facultatif, une autre application peut déjà l'utiliser.
+	if r, _, err := pRegisterHotKey.Call(hwnd, hotkeyFactory, modControl|modAlt|modShift|modNoRepeat, 'F'); r == 0 {
+		log.Printf("raccourci Ctrl+Alt+Maj+F indisponible : %v", err)
 	}
 
 	var m msg

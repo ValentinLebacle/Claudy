@@ -15,6 +15,7 @@ enum AnimId : uint8_t {
   ANIM_JOY = 4,
   ANIM_PILOT = 5,     // un avion traverse l'écran, Claudy le suit des yeux et met sa casquette
   ANIM_INCOGNITO = 6, // le déguisement lui tombe dessus, il regarde à droite et à gauche, l'air louche
+  ANIM_FIRST_WAKE = 7, // premier réveil après la sortie d'usine : il découvre le monde, ravi (ADR-035)
   ANIM_COUNT
 };
 
@@ -114,6 +115,42 @@ static const PropTrack T_INCOGNITO[] = {
     {PROP_DISGUISE, 0, 700, 0, -40, 0, 0},  // tombe d'en haut sur le visage
 };
 
+// Premier réveil (sortie d'usine, ADR-035), environ 7,8 s : les yeux s'ouvrent d'un
+// coup, sourcils levés, grand sourire ; il regarde partout très vite, fait trois petits
+// sauts (FIRST_WAKE_HOP_*, calculés dans main.cpp) entouré d'étincelles, plisse les yeux
+// de bonheur, puis se calme.
+static const ReactionKey K_FIRST_WAKE[] = {
+    {150, Pose{1.0f, 0.0f, -0.1f, 0.5f, 0.3f, 0.35f}},  // yeux grands ouverts d'un coup
+    {700, Pose{1.0f, 0.0f, -0.1f, 0.5f, 0.3f, 0.35f}},
+    {1000, Pose{1.0f, 0.0f, 0.0f, 0.4f, 0.9f, 0.0f}},   // grand sourire
+    {1400, Pose{1.0f, 0.0f, 0.0f, 0.4f, 0.9f, 0.0f}},
+    {1550, Pose{1.0f, -1.0f, 0.0f, 0.3f, 0.8f, 0.0f}},  // regards rapides : gauche…
+    {1850, Pose{1.0f, -1.0f, 0.0f, 0.3f, 0.8f, 0.0f}},
+    {2000, Pose{1.0f, 1.0f, -0.2f, 0.3f, 0.8f, 0.0f}},  // …droite…
+    {2300, Pose{1.0f, 1.0f, -0.2f, 0.3f, 0.8f, 0.0f}},
+    {2450, Pose{1.0f, -0.7f, -0.6f, 0.3f, 0.8f, 0.0f}}, // …en haut…
+    {2750, Pose{1.0f, -0.7f, -0.6f, 0.3f, 0.8f, 0.0f}},
+    {2900, Pose{1.0f, 0.8f, 0.3f, 0.3f, 0.8f, 0.0f}},   // …partout
+    {3150, Pose{1.0f, 0.8f, 0.3f, 0.3f, 0.8f, 0.0f}},
+    {3400, Pose{1.0f, 0.0f, 0.0f, 0.4f, 1.0f, 0.25f}},  // ravi, bouche ouverte : les sauts
+    {5200, Pose{1.0f, 0.0f, 0.0f, 0.4f, 1.0f, 0.25f}},
+    {5600, Pose{0.2f, 0.0f, 0.0f, 0.2f, 1.0f, 0.0f}},   // yeux plissés de bonheur
+    {6800, Pose{0.2f, 0.0f, 0.0f, 0.2f, 1.0f, 0.0f}},
+    {7300, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.4f, 0.0f}},   // retour au calme
+    {7800, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f}},
+};
+// Sauts : trois rebonds de 600 ms, le visage monte de 4 pixels de grille.
+static const uint16_t FIRST_WAKE_HOP_T0 = 3400, FIRST_WAKE_HOP_MS = 600;
+static const uint8_t FIRST_WAKE_HOPS = 3;
+static const float FIRST_WAKE_HOP_PX = 4.0f;
+// Étincelles qui scintillent : allumées 300 ms, décalées d'une image à l'autre.
+static const PropTrack T_FIRST_WAKE[] = {
+    {PROP_SPARKLES, 3400, 3700, 0, 0, 0, 0},  {PROP_SPARKLES, 3850, 4150, 1, -1, 1, -1},
+    {PROP_SPARKLES, 4300, 4600, 0, 0, 0, 0},  {PROP_SPARKLES, 4750, 5050, 1, -1, 1, -1},
+    {PROP_SPARKLES, 5200, 5500, 0, 0, 0, 0},  {PROP_SPARKLES, 5650, 5950, 1, -1, 1, -1},
+    {PROP_SPARKLES, 6100, 6400, 0, 0, 0, 0},
+};
+
 struct AnimDef {
   const ReactionKey *keys;
   size_t count;
@@ -142,6 +179,8 @@ inline const AnimDef *findAnim(uint8_t id) {
       ANIM_DEF_PROPS(K_PILOT, T_PILOT, PROP_PILOT_CAP, 3200, FT_EYES),
       // Incognito : yeux seulement, la moustache tient lieu de bouche.
       ANIM_DEF_PROPS(K_INCOGNITO, T_INCOGNITO, PROP_DISGUISE, 700, FT_EYES),
+      // Premier réveil : tout le visage, sans costume.
+      ANIM_DEF_PROPS(K_FIRST_WAKE, T_FIRST_WAKE, PROP_NONE, 0, FT_EYES | FT_BROWS | FT_MOUTH),
   };
   if (id == ANIM_NONE || id >= ANIM_COUNT) return nullptr;
   return &table[id];

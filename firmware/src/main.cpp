@@ -3,6 +3,7 @@
 // L'écran n'est pas encore branché : en build de prévisualisation, la pose et les notes sont affichées sur le port série.
 
 #include <Arduino.h>
+#include <Preferences.h>
 
 #include "anims.h"
 #include "boot_anim.h"
@@ -29,6 +30,21 @@ static IdleLife idle;
 static WatchLook watch;
 static PropLayer props;
 static Pose last_pose{1.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f};
+
+// Sortie d'usine (ADR-035) : état gardé en flash (NVS), il survit à la coupure de courant.
+// Présent : Claudy dort « dans sa boîte » jusqu'au premier appui, puis joue le premier
+// réveil ; l'état n'est effacé qu'à la fin de cette animation.
+static Preferences prefs;
+static bool factory = false;
+static bool unboxing = false;  // animation de premier réveil en cours
+// Sauts de l'animation de premier réveil (décalage vertical du visage).
+static bool hop_on = false;
+static unsigned long hop_t0 = 0;
+
+static void setFactory(bool on) {
+  factory = on;
+  prefs.putBool("factory", on);
+}
 
 // Humeur de base (MOOD, PROTOCOL.md §4.3) : normal, surveillance (PC verrouillé), sommeil (PC en veille).
 enum class Mood : uint8_t { NORMAL, WATCH, SLEEP };
@@ -106,6 +122,17 @@ static void playAnim(uint8_t id, unsigned long now) {
   reaction.play(def->keys, def->count, last_pose, now);
   props.play(def->tracks, def->track_count, now);
   reaction_features = def->features;
+  hop_on = (id == ANIM_FIRST_WAKE);
+  hop_t0 = now;
+}
+
+// Sauts du premier réveil : rebonds paraboliques, en pixels de grille vers le haut.
+static float hopOffset(unsigned long now) {
+  if (!hop_on) return 0.0f;
+  unsigned long t = now - hop_t0;
+  if (t < FIRST_WAKE_HOP_T0 || t >= FIRST_WAKE_HOP_T0 + FIRST_WAKE_HOPS * FIRST_WAKE_HOP_MS) return 0.0f;
+  float u = (float)((t - FIRST_WAKE_HOP_T0) % FIRST_WAKE_HOP_MS) / FIRST_WAKE_HOP_MS;
+  return FIRST_WAKE_HOP_PX * 4.0f * u * (1.0f - u);
 }
 
 // Notes compatibles avec l'humeur (ADR-031) : un Claudy menaçant ne porte pas de
@@ -114,6 +141,7 @@ static void playAnim(uint8_t id, unsigned long now) {
 // dans la file, invisibles, et réapparaissent au retour à la normale si elles n'ont
 // pas expiré.
 static uint8_t moodMinPrio() {
+  if (factory) return 100;  // dans sa boîte : aucune note (ADR-035)
   switch (mood) {
     case Mood::WATCH: return 60;
     case Mood::SLEEP: return 90;
@@ -286,7 +314,9 @@ static void handleMood(String name, unsigned long now) {
     return;
   }
   if (m != mood) {
-    if (m == Mood::SLEEP) {
+    if (factory && !unboxing) {
+      // Dans sa boîte (ADR-035) : l'humeur est mémorisée, elle ne le réveille pas.
+    } else if (m == Mood::SLEEP) {
       boot.sleep(now);  // s'endort ; ne se réveillera qu'au prochain MOOD normal ou watch
     } else {
       if (mood == Mood::SLEEP) boot.markReady();  // réveil : même séquence qu'au démarrage
@@ -299,6 +329,47 @@ static void handleMood(String name, unsigned long now) {
     onNoteChanged(now);  // masque ou réaffiche la note selon la nouvelle humeur
   }
   send_line("OK MOOD");
+}
+
+// Premier appui en sortie d'usine (ADR-035) : réveil immédiat, puis l'animation spéciale.
+// L'état reste en flash jusqu'à la fin de l'animation (voir loop).
+static void unbox(unsigned long now) {
+  unboxing = true;
+  // Une veille demandée par le PC pendant l'attente ne le rendort pas : sans PC
+  // (batterie d'un nouveau propriétaire), personne ne le réveillerait.
+  if (mood == Mood::SLEEP) mood = Mood::NORMAL;
+  if (mood == Mood::WATCH) watch.start(now);
+  boot.wakeNow();
+  playAnim(ANIM_FIRST_WAKE, now);
+}
+
+// FACTORY | FACTORY off   (PROTOCOL.md §4.10, ADR-035)
+static void handleFactory(String arg, unsigned long now) {
+  arg.trim();
+  if (arg.length() == 0) {
+    setFactory(true);
+    unboxing = false;
+    send_line("OK FACTORY");
+    // S'endort tout de suite, pour qu'on voie que c'est pris en compte.
+    boot.sleep(now);
+    reaction.play(nullptr, 0, last_pose, now);
+    props.play(nullptr, 0, now);
+    chill_forced = false;
+    onNoteChanged(now);
+  } else if (arg == "off") {
+    bool boxed = factory && !unboxing;
+    setFactory(false);
+    unboxing = false;
+    send_line("OK FACTORY");
+    // Il dormait dans sa boîte : réveil habituel, sauf si le PC est en veille.
+    if (boxed && mood != Mood::SLEEP) {
+      if (mood == Mood::WATCH) watch.start(now);
+      boot.markReady();
+    }
+    onNoteChanged(now);
+  } else {
+    reply_err("BAD_FORMAT");
+  }
 }
 
 // Traite une ligne reçue, sans le '\n'
@@ -324,20 +395,22 @@ static void handle_line(const char *line, unsigned long now) {
       send_line(String("ERR PROTO ") + PROTO);
       return;
     }
-    send_line(String("HELLO fw=") + FW_VERSION + " proto=1 pack=builtin state=" + state);
+    send_line(String("HELLO fw=") + FW_VERSION + " proto=1 pack=builtin state=" + state + " factory=" + (factory ? 1 : 0));
   } else if (cmd == "PING") {
     send_line(String("STATUS pong state=") + state);
   } else if (cmd == "STATUS") {
     send_line(String("STATUS fw=") + FW_VERSION + " proto=1 pack=builtin state=" + state +
               " uptime=" + String(millis() / 1000) + " cpu=" + String(getCpuFrequencyMhz()) +
               " heap_free=" + String(ESP.getFreeHeap()) + " heap_total=" + String(ESP.getHeapSize()) +
-              " sketch=" + String(ESP.getSketchSize()) + " sketch_free=" + String(ESP.getFreeSketchSpace()));
+              " sketch=" + String(ESP.getSketchSize()) + " sketch_free=" + String(ESP.getFreeSketchSpace()) + " factory=" + (factory ? 1 : 0));
   } else if (cmd.startsWith("NOTE ")) {
     handleNote(cmd.substring(5), now);
   } else if (cmd.startsWith("CLEAR ")) {
     handleClear(cmd.substring(6), now);
   } else if (cmd.startsWith("MOOD ")) {
     handleMood(cmd.substring(5), now);
+  } else if (cmd == "FACTORY" || cmd.startsWith("FACTORY ")) {
+    handleFactory(cmd.substring(7), now);
   } else {
     reply_err("UNKNOWN_CMD");
   }
@@ -350,12 +423,16 @@ void setup() {
   button.begin();
   idle.begin(millis());
 
+  prefs.begin("claudy", false);
+  factory = prefs.getBool("factory", false);
+
   // Claudy dort pendant l'initialisation, puis se réveille.
   boot.start(millis());
   // Initialisation (écran, protocole...) : ici, prête immédiatement.
-  boot.markReady();
+  // Sortie d'usine : pas de réveil, il attend le premier appui (ADR-035).
+  if (!factory) boot.markReady();
 
-  send_line(String("HELLO fw=") + FW_VERSION + " proto=1 pack=builtin state=" + stageName());
+  send_line(String("HELLO fw=") + FW_VERSION + " proto=1 pack=builtin state=" + stageName() + " factory=" + (factory ? 1 : 0));
 }
 
 void loop() {
@@ -391,10 +468,18 @@ void loop() {
   // Réaction : par-dessus l'humeur ; endormi, seul le coup d'œil (K_PEEK) est joué.
   bool reacting = (awake || asleep) && reaction.active();
   if (reacting) pose = reaction.update(now);
+  // Fin du premier réveil : l'état « sortie d'usine » est effacé seulement maintenant,
+  // pour que le premier réveil se rejoue si le courant est coupé au milieu (ADR-035).
+  if (unboxing && !reaction.active()) {
+    unboxing = false;
+    setFactory(false);
+    onNoteChanged(now);  // les notes en file peuvent apparaître
+  }
   // Vie au repos : clignements, et coups d'œil hors surveillance (ADR-028).
   // En chill, le regard dérive déjà : pas de coups d'œil vifs.
   if (awake) idle.apply(pose, now, !reacting, mood != Mood::WATCH && chill < 0.3f, chill);
   float bob = idle.bobY(now, asleep, chill);
+  if (awake) bob -= hopOffset(now);
   last_pose = pose;
 
   // Éléments visibles (ADR-019) : yeux toujours ; sourcils froncés en surveillance ;
@@ -412,7 +497,7 @@ void loop() {
   // Endormi : rarement, il ouvre un œil, regarde, puis le referme (ADR-029).
   // Pas pendant le court sommeil du démarrage, et pas plus d'une fois toutes les 45 s.
   static unsigned long next_one_eye = 0;
-  if (!asleep || mood != Mood::SLEEP) {
+  if (!asleep || mood != Mood::SLEEP || factory) {  // dans sa boîte : il n'ouvre pas un œil
     next_one_eye = 0;
   } else if (next_one_eye == 0) {
     next_one_eye = now + random(45000, 150000);
@@ -433,7 +518,10 @@ void loop() {
     // Une note masquée par l'humeur n'est pas consommée non plus (ADR-031).
     uint16_t ref = (asleep || shown_ref == 0) ? 0 : notes.press();
     send_line(String("INPUT btn=1 ref=") + ref);
-    if (awake) playAnim(ANIM_ACK, now);
+    // Premier appui en sortie d'usine : il « naît » (ADR-035).
+    if (factory && asleep && !unboxing) unbox(now);
+    // Pendant le premier réveil, un appui ne l'interrompt pas.
+    else if (awake && !unboxing) playAnim(ANIM_ACK, now);
     // Endormi : il se réveille à moitié, jette un œil et se rendort (ADR-029).
     // (remplace l'œil ouvert en cours, en partant de la pose actuelle : pas de saut)
     else if (asleep) reaction.play(K_PEEK, sizeof(K_PEEK) / sizeof(K_PEEK[0]), pose, now);

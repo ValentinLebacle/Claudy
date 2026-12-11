@@ -139,7 +139,7 @@ func (r *Router) clear(p *plugin.Plugin, key string) {
 // HandleDevice traite une ligne venant de la carte.
 func (r *Router) HandleDevice(payload string) {
 	if !strings.HasPrefix(payload, "INPUT ") {
-		if strings.HasPrefix(payload, "ERR") {
+		if strings.HasPrefix(payload, "ERR") || payload == "OK FACTORY" {
 			log.Printf("carte : %s", payload)
 		}
 		return

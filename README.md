@@ -52,6 +52,12 @@ des yeux, met sa casquette et affiche l'indicatif. Un appui ouvre le suivi du vo
 Les plugins sont des programmes séparés, ajoutés en déposant un dossier dans
 `connectors/`. Ils parlent au cœur en JSON, une ligne par message.
 
+## Sortie d'usine
+
+| | |
+|:---:|:---|
+| <img src="docs/images/first_wake.png" width="160"><br>**Premier réveil** | Pour offrir Claudy : **Ctrl+Alt+Maj+F** (ou le bouton « Sortie d'usine » du simulateur) le remet dans sa boîte. Il s'endort, et le reste même débranché et rebranché ailleurs, sans PC. Au premier appui sur son bouton, il se réveille d'un coup, ravi : regards partout, petits sauts, étincelles. |
+
 ## Matériel
 
 | Élément | Modèle |

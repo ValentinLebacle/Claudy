@@ -44,6 +44,9 @@ DISGUISE = [
     (1, 24, 55, 3, 2), (1, 53, 55, 3, 2), (3, 23, 56, -2, -3), (3, 56, 56, 2, -3),
 ]
 
+SPARKLES = [s for x, y in ((10, 12), (70, 9), (40, 5), (6, 42), (74, 38))
+            for s in ((3, x - 2, y, 4, 0), (3, x, y - 2, 0, 4))]
+
 
 def pose(eo=1.0, px=0.0, py=0.0, bt=0.0, mc=0.2, mo=0.0):
     return dict(eo=eo, px=px, py=py, bt=bt, mc=mc, mo=mo)
@@ -156,6 +159,8 @@ def main():
     render("plane", pose(px=0.6, py=-0.4), props=[(PLANE, 52, 4)])        # l'avion passe
     render("pilot", pose(), props=[(PILOT_CAP, 0, 0)], note=["EZY24PA", "1070 m"], act=True)
     render("incognito", pose(eo=0.6, px=-1.0, py=0.2), props=[(DISGUISE, 0, 0)])
+    # Premier réveil après la sortie d'usine (K_FIRST_WAKE, T_FIRST_WAKE) : ravi, étincelles.
+    render("first_wake", pose(bt=0.4, mc=1.0), brows=True, mouth=True, props=[(SPARKLES, 0, 0)])
 
     fps = 15
     # Vie au repos : clignement, coup d'œil, clignement double.

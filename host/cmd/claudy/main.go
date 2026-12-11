@@ -17,6 +17,17 @@ import (
 	"claudy/host/internal/syswatch"
 )
 
+// sendFactory met Claudy en mode « sortie d'usine », ou l'annule (ADR-035).
+func sendFactory(dev *device.Device, on bool) {
+	cmd := "FACTORY"
+	if !on {
+		cmd = "FACTORY off"
+	}
+	if err := dev.Send(cmd); err != nil {
+		log.Printf("%s non transmis : %v", cmd, err)
+	}
+}
+
 func main() {
 	port := flag.String("port", "", "port série de la carte (vide = détection automatique)")
 	dir := flag.String("connectors", "connectors", "dossier des connecteurs")
@@ -59,6 +70,8 @@ func main() {
 				pc.SetAsleep(true)
 			case syswatch.Resume:
 				pc.SetAsleep(false)
+			case syswatch.Factory:
+				sendFactory(dev, true)
 			}
 		})
 		log.Printf("surveillance de l'état du PC indisponible : %v", err)
@@ -66,6 +79,7 @@ func main() {
 
 	screen := sim.New()
 	screen.OnMood = pc.Force
+	screen.OnFactory = func(on bool) { sendFactory(dev, on) }
 	if *simAddr != "" {
 		go func() {
 			if err := screen.Serve(*simAddr); err != nil {
