@@ -1,0 +1,39 @@
+# Connecteur Grafana (ADR-038). Aucun secret ici.
+#
+# Côté Grafana : Alerting → Contact points → Webhook, URL http://127.0.0.1:8767/grafana.
+# Puis une politique de notification qui envoie les alertes voulues vers ce contact point.
+# Alertmanager (Prometheus) marche aussi : même format.
+
+listen: 127.0.0.1:8767   # hors 127.0.0.1 (Grafana sur une autre machine) : jeton obligatoire
+path: /grafana
+# Jeton partagé : jamais dans ce fichier. Nom de la variable d'environnement qui le contient.
+# Grafana l'envoie dans « Authentication Header Credentials » (schéma Bearer).
+token_env: CLAUDY_GRAFANA_TOKEN
+
+# Règles lues dans l'ordre : la première qui correspond s'applique ; aucune = alerte ignorée.
+#   match    : étiquette → expression régulière sur toute la valeur ; vide = toutes les alertes
+#   anim     : animation (alert, joy, surprise, pilot…) ; inconnue ou vide = texte seul
+#   priority : 0 à 99 (30 normal, 60 alerte) ; 60 par défaut
+#   ttl      : durée d'affichage, 1 à 600 s ; 600 par défaut
+#   text     : modèle ; « | » sépare les deux lignes ; défaut « {alertname}|{summary} »
+#   link     : modèle du lien du bouton ; vide = dashboardURL, sinon panelURL, sinon generatorURL
+#   action   : bouton actif (true par défaut)
+# Dans text et link, {nom} = étiquette nom, sinon annotation nom, sinon champ de l'alerte
+# (status, fingerprint, dashboardURL, panelURL, generatorURL, silenceURL).
+# Alerte plus longue que ttl : elle revient au prochain renvoi de Grafana (« repeat interval »).
+rules:
+  - match: {severity: critical}
+    anim: alert
+    priority: 60
+
+  # Exemples :
+  # - match: {team: "infra|réseau", alertname: ".*[Dd]isque.*"}
+  #   anim: surprise
+  #   priority: 40
+  #   ttl: 120
+  #   text: "{alertname}|{host}"
+  #   link: "https://grafana.example/d/abc?var-host={host}"
+  # - match: {severity: warning}
+  #   text: "{alertname}"
+  #   priority: 20
+  #   action: false

@@ -571,7 +571,7 @@ Les plantages ne transmettent qu'une **catégorie**, jamais le nom de l'applicat
 |---|---|
 | Vitesse réelle du SPI avec l'écran | ARCHITECTURE.md §3.5 |
 | Brochage complet écran + bouton sur la Super Mini (proposition dans [hardware/DISPLAY.md](hardware/DISPLAY.md) §5) | ADR-023, écran ST7789V |
-| Exposition du port webhook Grafana (local ou réseau, jeton) | ADR-026 |
+| Grafana Cloud (injoignable en local) : tunnel ou interrogation de l'API | ADR-038 |
 | Comportement exact des hooks dans l'onglet Code | ADR-010 |
 | Bibliothèques série et icône de barre des tâches pour Go | ADR-006 |
 | Valeur de quantification finale (1/127 ou 1/100) | PACK_FORMAT.md §12 |
@@ -627,3 +627,30 @@ Règle : **un changement de format ou de protocole commence par une ADR et une m
 - **À concevoir au moment de le coder** : format du fichier d'animation d'un plugin et son validateur ; commande de protocole pour transmettre une définition (taille, CRC, réponse) ; identifiants dynamiques par plugin (pas de collision avec les animations intégrées) ; budget mémoire réservé sur la carte ; renvoi après reconnexion ou redémarrage de la carte ; limites (nombre de clés, de formes, durée) pour qu'un plugin ne puisse pas bloquer la carte.
 - **Conséquences** : un plugin inédit s'installe sans reflasher la carte. Le firmware ne grossit qu'avec les animations de base. Le moteur d'animation actuel (clés + accessoires en données) est déjà compatible : seule la provenance des données change.
 
+
+---
+
+## ADR-038 — Connecteur Grafana : webhook local et règles configurables
+
+- **Statut** : Accepté (2026-12-11, plugin prévu dès le concept de départ, voir l'ADR-026 ; consigne de l'utilisateur : « un système ultra flexible »). Choix faits en autonomie, à relire.
+- **Contexte** : Une alerte critique Grafana doit afficher une note avec l'animation d'alerte ; le bouton ouvre le tableau de bord ; l'alerte résolue disparaît. Deux sources possibles : Grafana pousse un webhook (contact point), ou le connecteur interroge l'API d'alertes avec un jeton de service.
+- **Décision — source : webhook entrant local**.
+  - Grafana appelle `http://127.0.0.1:8767/grafana` (contact point « Webhook », POST ou PUT). Réaction immédiate, aucune interrogation, **aucun jeton d'API Grafana à garder** : le connecteur ne peut rien lire ni modifier dans Grafana.
+  - Le format est celui d'Alertmanager : le même connecteur sert aussi pour Prometheus Alertmanager.
+  - Écoute sur `127.0.0.1` par défaut. Si `listen` vise le réseau (Grafana sur une autre machine), un **jeton partagé** est obligatoire : sinon le connecteur refuse de démarrer. Grafana l'envoie dans l'en-tête `Authorization` (« Authentication Header Credentials », schéma `Bearer`).
+  - **Le jeton n'est jamais dans un fichier** : `config.yaml` donne seulement le nom d'une variable d'environnement (`token_env`, `CLAUDY_GRAFANA_TOKEN` par défaut). Il n'est jamais journalisé ; comparaison à temps constant. Sur `127.0.0.1`, il est facultatif mais vérifié s'il est défini.
+  - Corps limité à 1 Mo ; seuls les liens `http`/`https` sont ouverts.
+- **Décision — règles** (le « système flexible ») : `config.yaml` contient une liste `rules`, lue dans l'ordre, la **première qui correspond** s'applique ; une alerte qui ne correspond à aucune règle est ignorée.
+  - `match` : étiquette → expression régulière, ancrée sur toute la valeur (`severity: critical`, `team: "infra|réseau"`, `alertname: ".*disk.*"`). Toutes doivent correspondre. Vide = toutes les alertes.
+  - Par règle : `anim` (n'importe quel nom connu du cœur ; inconnu = texte seul, ADR-026), `priority` (60 par défaut, ADR-009), `ttl` (1 à 600 s, 600 par défaut), `text` et `link` (modèles), `action` (bouton actif, oui par défaut).
+  - Modèles : `{nom}` est remplacé par l'étiquette `nom`, sinon l'annotation `nom`, sinon un champ de l'alerte (`status`, `fingerprint`, `dashboardURL`, `panelURL`, `generatorURL`, `silenceURL`). Texte par défaut `{alertname}|{summary}` ; lien vide = `dashboardURL`, sinon `panelURL`, sinon `generatorURL` (ADR-026).
+  - Règle d'exemple : `severity: critical` → animation `alert` (id 3, déjà dans le firmware), priorité 60. Il faut donc poser l'étiquette `severity=critical` sur les règles d'alerte Grafana concernées.
+- **Décision — cycle de vie** :
+  - Clé de la note = `fingerprint` de l'alerte (à défaut, les étiquettes triées). `firing` → `notify` ; `resolved` → `clear`.
+  - Plusieurs alertes dans un même envoi : notes envoyées par priorité croissante, la plus haute reste affichée.
+  - Une alerte qui dure plus que le `ttl` (600 s au plus, limite du protocole) disparaît de l'écran ; elle revient quand Grafana la renvoie (`repeat interval` de la politique de notification : 10 min pour un rappel régulier, 4 h par défaut).
+  - Pas de pause verrouillé ou en veille : rien n'est consommé, et l'humeur filtre déjà l'affichage (ADR-031).
+- **Pas de firmware** : l'animation `alert` existe. Les numéros réservés (animation 10, accessoire 6) restent libres.
+- **Conséquences** :
+  - Grafana Cloud ne peut pas joindre `127.0.0.1` : il faudrait un tunnel, ou plus tard une interrogation de l'API avec un jeton de service (question ouverte).
+  - Un port local de plus (8767) : changeable par `listen`.

@@ -103,5 +103,3 @@ vérifier avec la batterie utilisée.
   (PC éteint, planté, app fermée), la carte prend d'elle-même une humeur « seul »
   (s'endort ou reste en chill) au lieu de garder la dernière humeur, par exemple la
   surveillance. Elle reprend l'humeur envoyée par le PC dès son retour.
-- **Plugin Grafana** : alerte critique → animation d'alerte, bouton → tableau de bord
-  (déjà prévu dans le concept de départ ; correspondance des champs décrite dans l'ADR-026).

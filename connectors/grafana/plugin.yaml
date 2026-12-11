@@ -1,0 +1,11 @@
+# Connecteur Grafana (ADR-026, ADR-038) : alerte Grafana (ou Alertmanager) → note avec
+# animation ; bouton → tableau de bord ; alerte résolue → note retirée.
+# Construire : depuis host/, `go build -o ../connectors/grafana/grafana.exe ./cmd/grafana-connector`
+# Réglages : config.yaml. Côté Grafana : contact point « Webhook » vers http://127.0.0.1:8767/grafana.
+id: grafana
+version: 0.1.0
+api: 1
+command: ["./grafana.exe"]
+events: []
+listens: []
+permissions: [network]
