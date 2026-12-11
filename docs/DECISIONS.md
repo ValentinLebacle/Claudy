@@ -627,3 +627,27 @@ Règle : **un changement de format ou de protocole commence par une ADR et une m
 - **À concevoir au moment de le coder** : format du fichier d'animation d'un plugin et son validateur ; commande de protocole pour transmettre une définition (taille, CRC, réponse) ; identifiants dynamiques par plugin (pas de collision avec les animations intégrées) ; budget mémoire réservé sur la carte ; renvoi après reconnexion ou redémarrage de la carte ; limites (nombre de clés, de formes, durée) pour qu'un plugin ne puisse pas bloquer la carte.
 - **Conséquences** : un plugin inédit s'installe sans reflasher la carte. Le firmware ne grossit qu'avec les animations de base. Le moteur d'animation actuel (clés + accessoires en données) est déjà compatible : seule la provenance des données change.
 
+
+---
+
+## ADR-035 — Mode « sortie d'usine » et premier réveil
+
+- **Statut** : Accepté (2026-12-11, idée de l'utilisateur notée dans IDEAS.md, codée en autonomie : les choix marqués « choix » ci-dessous sont à valider)
+- **Contexte** : L'utilisateur veut pouvoir offrir Claudy : le préparer branché à son PC, puis le donner. Le nouveau propriétaire le branche, Claudy dort sans aucun message, et au premier appui il « naît » : réveil d'un coup, très content, avec une animation jouée une seule fois. Le premier allumage peut se faire sans PC (batterie externe, chargeur).
+- **Décision — carte** (`firmware/src/main.cpp`, `anims.h`, `props.h`, `boot_anim.h`) :
+  - État gardé en **mémoire flash** (NVS, bibliothèque `Preferences`, espace `claudy`, clé `factory`) : il survit à la coupure de courant et aux mises à jour du firmware. Aucun PC n'est nécessaire au premier réveil.
+  - Commande **`FACTORY`** (PROTOCOL.md §4.10) : la carte écrit l'état, répond `OK FACTORY` et s'endort tout de suite, pour qu'on voie que c'est pris en compte. **`FACTORY off`** efface l'état ; s'il dormait « dans sa boîte », il se réveille avec la séquence habituelle.
+  - Au démarrage, état présent : il reste endormi, **sans** la séquence de réveil. Les ordres `MOOD` sont mémorisés mais ne le réveillent pas, aucune note ne s'affiche (elles restent en file) et il n'ouvre jamais un œil : il est « dans sa boîte ».
+  - **Premier appui** : réveil immédiat, sans bâillement, puis l'animation `ANIM_FIRST_WAKE` = **7** (environ 7,8 s) : yeux grands ouverts et sourcils levés, grand sourire, regards rapides à gauche, à droite et en haut, trois petits sauts (le visage monte de 4 pixels de grille par saut), étincelles qui scintillent autour de la tête (nouvel accessoire `PROP_SPARKLES` = 4, cinq petites croix), yeux plissés de bonheur, puis retour au calme. La carte envoie `INPUT btn=1 ref=0` comme pour tout appui.
+  - L'état est effacé **à la fin** de l'animation, pas à l'appui : si le courant est coupé au milieu, le premier réveil se rejoue au prochain démarrage. Jusque-là les notes restent masquées, et un nouvel appui n'interrompt pas l'animation.
+  - Les sauts sont calculés dans `main.cpp` (décalage vertical du visage pendant l'animation 7), pas dans la pose : choix, pour ne pas ajouter un paramètre de pose pour une seule animation. L'animation 7 peut aussi être demandée par une `NOTE` (aperçu, tests), sauts compris.
+  - `HELLO` et `STATUS` portent `factory=<0|1>` en fin de ligne (argument ajouté, compatible) : le PC sait que Claudy attend son premier réveil.
+  - Choix : un `MOOD sleep` reçu pendant l'attente est mémorisé, mais le premier appui réveille quand même Claudy et le remet en humeur normale (sinon il se rendormirait aussitôt sur la batterie d'un nouveau propriétaire, sans PC pour le réveiller).
+- **Décision — PC** (`host/`) :
+  - Raccourci global **Ctrl+Alt+Maj+F** (`RegisterHotKey` sur la fenêtre cachée de `syswatch`) : le cœur envoie `FACTORY`. Choix : pas de demande de confirmation, la combinaison est déjà peu accidentelle et `FACTORY off` (ou un appui sur le bouton) annule. Si la combinaison est déjà prise par une autre application, le cœur le signale dans son journal et continue.
+  - Simulateur : boutons « Sortie d'usine » et « Annuler » (`POST /factory?on=1|0`, même en-tête obligatoire que `/mood`).
+- **Pas de combinaison au démarrage sur la carte** : le bouton BOOT (GPIO 9) tenu à la mise sous tension fait passer l'ESP32-C3 en mode téléversement.
+- **Conséquences** :
+  - Une écriture en flash par `FACTORY` et une par premier réveil : négligeable pour l'usure.
+  - À vérifier avec la batterie utilisée : certaines batteries externes se coupent seules quand l'appareil consomme peu (Claudy : environ 50 à 100 mA avec l'écran). Rien n'est perdu, l'état n'étant effacé qu'après l'animation.
+  - Plus tard peut-être : un micro-dialogue pour personnaliser un prénom (non retenu ici).

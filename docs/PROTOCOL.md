@@ -57,8 +57,10 @@ HELLO proto=1
 Réponse de l'ESP32 :
 
 ```
-HELLO fw=0.1.0 proto=1 pack=<version-des-animations> state=<ETAT>
+HELLO fw=0.1.0 proto=1 pack=<version-des-animations> state=<ETAT> factory=<0|1>
 ```
+
+`factory=1` : Claudy attend son premier réveil (mode « sortie d'usine », §4.10, ADR-035).
 
 En V1, `pack` désigne la version du jeu d'animations intégré au firmware (ADR-027).
 
@@ -150,7 +152,7 @@ Un `PACK BEGIN` en cours est annulé par un nouveau `PACK BEGIN`.
 STATUS
 ```
 
-Réponse : `STATUS fw=… proto=1 pack=… state=… uptime=<secondes>`. Utile pour le diagnostic.
+Réponse : `STATUS fw=… proto=1 pack=… state=… uptime=<secondes> … factory=<0|1>`. Utile pour le diagnostic.
 
 ### 4.7 Texte affiché — fusionné dans `NOTE` (ADR-026)
 
@@ -190,6 +192,19 @@ SCR shape <id> face=<0|1> <type>,<x>,<y>,<l>,<h> ...
 - `note` : à chaque changement, et une fois par seconde. `ref=0` : aucune note affichée.
 - Le PC ne répond pas. Le cœur les transmet à la page `http://127.0.0.1:8765/` (option `-sim`) et ne les traite pas autrement.
 - Ces lignes n'existent pas dans le build normal : c'est un outil de développement, en attendant l'écran (environ 2,7 Ko/s).
+
+### 4.10 Sortie d'usine (ADR-035)
+
+```
+FACTORY
+FACTORY off
+```
+
+- `FACTORY` : la carte garde en mémoire flash l'état « sortie d'usine » (il survit à la coupure de courant), répond `OK FACTORY` et s'endort aussitôt. Envoyé par le cœur sur le raccourci Ctrl+Alt+Maj+F ou le bouton du simulateur.
+- Tant que l'état est présent, au démarrage comme après la commande : Claudy dort, sans séquence de réveil. `MOOD` répond `OK MOOD` et l'humeur est mémorisée, mais il ne se réveille pas ; `NOTE` répond `OK NOTE` mais rien ne s'affiche (la note reste en file, comme en §4.3).
+- Premier appui sur le bouton : `INPUT btn=1 ref=0`, réveil immédiat et animation de premier réveil (identifiant 7, environ 7,8 s). L'état est effacé à la fin de l'animation ; les notes en file apparaissent alors.
+- `FACTORY off` : efface l'état. S'il dormait dans sa boîte, Claudy se réveille avec la séquence habituelle. Réponse `OK FACTORY`, même si l'état était absent.
+- Autre argument : `ERR BAD_FORMAT`.
 
 ## 5. Ordre des opérations côté PC
 
