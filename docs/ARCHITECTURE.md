@@ -212,6 +212,8 @@ permissions: []             # ex. network, filesystem:read, credentials
 listens: []                 # optionnel (ADR-024) : événements reçus du cœur, ex. device.button.press
 ```
 
+Un connecteur peut aussi poser un `anims.yaml` à côté de son manifeste : ses propres animations et accessoires, envoyés à la carte par le cœur (ADR-040, [PACK_FORMAT.md](PACK_FORMAT.md) §13).
+
 Le cœur n'autorise que les événements déclarés. Les `permissions` sont affichées à l'installation. Elles documentent l'intention, elles ne sont pas un bac à sable en v1.
 
 ### 5.2 Protocole

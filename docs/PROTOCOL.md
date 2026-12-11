@@ -11,7 +11,7 @@ Un protocole **texte**, une commande par ligne, avec une somme de contrôle. Cho
 - volume faible (les événements sont rares) : le texte ne coûte rien en pratique ;
 - simple à implémenter des deux côtés, sans bibliothèque lourde.
 
-Pas de format binaire en V1 : le transfert de pack est reporté (ADR-027), toutes les animations sont dans le firmware.
+Pas de format binaire en V1 : le transfert de pack est reporté (ADR-027). Seules les animations et accessoires fournis par les plugins sont transmis, en petits blocs hexadécimaux (`DEF`, §4.10, ADR-040).
 
 ## 2. Format d'une ligne
 
@@ -77,7 +77,7 @@ NOTE ref=<n> prio=<p> ttl=<s> anim=<id> act=<0|1> text=<texte>
 | `ref` | 1 à 65535 | Référence attribuée par le cœur. Renvoyée par la carte lors d'un appui sur le bouton. |
 | `prio` | 0 à 99 | Priorité, échelle d'ARCHITECTURE.md §3.3 (ADR-009). |
 | `ttl` | 1 à 600 secondes | Durée d'affichage. Au-delà, la notification disparaît. |
-| `anim` | identifiant, ou `0` | Animation à jouer, identifiant généré depuis `schema/registry.yaml`. `0` = pas d'animation. |
+| `anim` | identifiant, ou `0` | Animation à jouer : intégrée (1 à 63) ou fournie par un plugin (64 à 79, §4.10). `0` = pas d'animation. |
 | `act` | `0` ou `1` | `1` : un appui sur le bouton a un effet. La carte affiche alors un petit indicateur. |
 | `text` | **toujours en dernier**, le reste de la ligne | ASCII imprimable (32 à 126), 40 caractères au plus, `\|` pour un retour à la ligne (2 lignes au plus). Vide = pas de texte : ni texte ni trait de séparation, seulement l'animation et son costume (ADR-033), sauf si la note est actionnable (le triangle « appuyez » reste). |
 
@@ -120,7 +120,9 @@ Humeurs de la V1 (ADR-029), envoyées par le cœur selon l'état du PC :
 
 ### 4.4 Battement de cœur
 
-Le PC envoie `PING` toutes les **5 secondes** quand il est connecté. L'ESP32 répond `STATUS pong state=<ETAT>`.
+Le PC envoie `PING` toutes les **5 secondes** quand il est connecté. L'ESP32 répond `STATUS pong state=<ETAT> defs=<n>`.
+
+`defs` est le nombre de définitions de plugins en mémoire (§4.10). S'il ne correspond plus à ce que la carte a accepté (carte redémarrée sans coupure USB), le PC refait tout l'envoi de connexion (§5).
 
 Si l'ESP32 ne reçoit aucun `PING` pendant **15 secondes**, il passe en état DISCONNECTED (ARCHITECTURE.md §3.2). Il ne répond à rien et ne change pas d'apparence brutale.
 
@@ -191,11 +193,47 @@ SCR shape <id> face=<0|1> <type>,<x>,<y>,<l>,<h> ...
 - Le PC ne répond pas. Le cœur les transmet à la page `http://127.0.0.1:8765/` (option `-sim`) et ne les traite pas autrement.
 - Ces lignes n'existent pas dans le build normal : c'est un outil de développement, en attendant l'écran (environ 2,7 Ko/s).
 
+### 4.10 Définitions fournies par les plugins (ADR-040)
+
+Un plugin peut apporter ses animations et accessoires ([PACK_FORMAT.md](PACK_FORMAT.md) §13). Le PC les transmet à la carte, qui les garde en mémoire vive et les joue comme les siennes.
+
+```
+DEF RESET
+DEF BEGIN <anim|prop> <id> <taille> <crc32>
+DEF DATA <n> <hex>
+DEF END
+```
+
+- `RESET` : efface toutes les définitions. Envoyé au début de chaque connexion.
+- `BEGIN` : annonce une définition. `id` de 64 à 79 (plage réservée aux plugins, pour les animations comme pour les accessoires). `taille` : 1 à 512 octets. `crc32` : 8 chiffres hexadécimaux, CRC-32 IEEE (celui de zlib) de la définition binaire. Un `BEGIN` annule une définition en cours.
+- `DATA` : blocs de **48 octets** au plus, en hexadécimal (96 caractères), numérotés à partir de 0, dans l'ordre. La ligne la plus longue fait 111 octets.
+- `END` : la carte vérifie taille et CRC-32, décode et revalide la définition, puis l'active.
+- Chaque ligne reçoit `OK DEF` ou une erreur. Le PC attend la réponse avant d'envoyer la ligne suivante (1 s au plus).
+- Un identifiant déjà défini est refusé : pour changer une définition, on efface tout et on renvoie tout.
+- Les accessoires sont envoyés avant les animations qui les utilisent.
+
+Erreurs : `ERR DEF_ID` (identifiant hors plage ou déjà pris), `ERR DEF_TOO_LARGE`, `ERR DEF_SEQ <attendu>` (bloc hors ordre, ou pas de `BEGIN`), `ERR DEF_CRC` (taille ou CRC faux), `ERR DEF_BAD` (contenu invalide : nombres, temps, accessoire inconnu), `ERR DEF_FULL` (réserve de la carte pleine), `ERR BAD_FORMAT`.
+
+Définitions binaires (little-endian ; valeurs de pose quantifiées : `round(v × 127)`, octet signé) :
+
+```
+Accessoire  face u8 (1 = suit le visage), n u8 (1 à 48),
+            n × (type u8 (1 rect, 2 trou, 3 trait), x i8, y i8, l i8, h i8)
+Animation   ft u8 (1 yeux | 2 sourcils | 4 bouche), costume u8 (0 = aucun), costume_ms u16,
+            nk u8 (1 à 32), np u8 (0 à 8),
+            nk × (t u16, eyeOpen i8, pupilX i8, pupilY i8, browTilt i8, mouthCurve i8, mouthOpen i8, eyeSide i8),
+            np × (accessoire u8, t0 u16, t1 u16, x0 i8, y0 i8, x1 i8, y1 i8)
+```
+
+Règles vérifiées par la carte : taille exacte, `t` strictement croissant et ≤ 30 000 ms, `t0 < t1 ≤ 30 000`, `costume_ms ≤ 30 000`, accessoires référencés existants, types de forme connus. Une animation absente ou refusée ne bloque rien : la `NOTE` qui la demande s'affiche en texte seul (`ERR UNKNOWN_ANIM`).
+
+Réserve de la carte : 16 animations, 16 accessoires, 192 clés, 64 pistes, 384 formes au total (environ 10 Ko de RAM).
+
 ## 5. Ordre des opérations côté PC
 
 1. Ouvrir le port série. Laisser à la carte le temps de démarrer après l'ouverture du port (court délai, ou attente d'une ligne `HELLO` non sollicitée de sa part).
 2. Envoyer `HELLO proto=1`. Attendre la réponse, avec délai maximal de 2 secondes.
-3. Si la réponse est correcte : boucle normale (événements, `PING` toutes les 5 s).
+3. Si la réponse est correcte : définitions des plugins (`DEF`, §4.10), puis humeur et notes en cours, puis boucle normale (événements, `PING` toutes les 5 s).
 4. Si la réponse est une erreur ou absente : fermer le port, signaler, réessayer avec un délai croissant (2 s, 4 s, 8 s, plafonné à 30 s).
 5. Une erreur d'écriture ou de lecture ferme le port et relance l'étape 1.
 
@@ -219,6 +257,7 @@ SCR shape <id> face=<0|1> <type>,<x>,<y>,<l>,<h> ...
 | `UNKNOWN_MOOD <nom>` | Humeur absente du firmware. |
 | `BUSY` | Une opération longue est en cours. |
 | `TEXT_TOO_LONG` | Texte de `NOTE` au-delà de 40 caractères ou de 2 lignes. |
+| `DEF_ID`, `DEF_TOO_LARGE`, `DEF_SEQ <n>`, `DEF_CRC`, `DEF_BAD`, `DEF_FULL` | Définitions de plugins (§4.10). |
 | `PACK_TOO_LARGE`, `PACK_SEQ`, `PACK_CRC` | Réservés pour le téléversement de pack, reporté (ADR-027). |
 
 Règle : **une erreur n'arrête jamais l'animation.** Le visage continue de vivre quoi qu'il arrive sur le lien.

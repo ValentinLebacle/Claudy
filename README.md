@@ -51,6 +51,8 @@ des yeux, met sa casquette et affiche l'indicatif. Un appui ouvre le suivi du vo
 
 Les plugins sont des programmes séparés, ajoutés en déposant un dossier dans
 `connectors/`. Ils parlent au cœur en JSON, une ligne par message.
+Un plugin peut apporter ses propres animations et accessoires dans un fichier
+`anims.yaml` ([PACK_FORMAT.md](docs/PACK_FORMAT.md) §13) : pas besoin de reflasher la carte.
 
 ## Matériel
 
@@ -135,7 +137,6 @@ centre (`lat`, `lon`), rayon (`radius_km`), heures d'utilisation par jour (`acti
 
 - Câbler et piloter le vrai écran ST7789.
 - Plugins : Grafana (alerte critique), rendez-vous Teams / calendrier, mode « Gen Z ».
-- Animations fournies par les plugins, en plus de celles du firmware (ADR-034).
 - Mode « sortie d'usine » avec un premier réveil spécial, humeur « seul » quand le PC
   ne répond plus.
 

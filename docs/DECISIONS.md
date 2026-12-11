@@ -61,7 +61,8 @@ Règles :
 | ADR-031 | Les notifications respectent l'humeur | Accepté |
 | ADR-032 | Mode chill après un long calme | Accepté |
 | ADR-033 | Connecteur incognito : déguisement pendant la navigation privée | Accepté |
-| ADR-034 | Animations hybrides : intégrées au firmware + fournies par les plugins | Accepté (direction), à concevoir |
+| ADR-034 | Animations hybrides : intégrées au firmware + fournies par les plugins | Accepté, conçu par ADR-040 |
+| ADR-040 | Animations fournies par les plugins : fichier, commande `DEF`, mémoire | Accepté (choix faits seul, à relire) |
 
 ---
 
@@ -618,7 +619,7 @@ Règle : **un changement de format ou de protocole commence par une ADR et une m
 
 ## ADR-034 — Animations hybrides : intégrées au firmware + fournies par les plugins
 
-- **Statut** : Accepté comme **direction** (2026-12-11, décision de l'utilisateur), **pas encore conçu ni codé**. Complète l'ADR-027 sans l'annuler.
+- **Statut** : Accepté comme **direction** (2026-12-11, décision de l'utilisateur). Complète l'ADR-027 sans l'annuler. **Conçu et codé par l'ADR-040.**
 - **Contexte** : Aujourd'hui toute animation est dans le firmware (ADR-004, ADR-027) ; un plugin la demande par son nom (`pilot`, `incognito`). Un plugin qui veut un visuel nouveau impose donc de modifier le firmware, de reflasher la carte et d'ajouter le nom dans le cœur. Avis de l'utilisateur : l'autonomie de la carte est « hyper importante », mais « on ne peut pas créer des plugins inédits si on doit tout avoir pré-fait ».
 - **Décision (direction)** : un **mode hybride** pour les futurs plugins.
   - **Intégré, toujours** : tout ce qui fait vivre Claudy sans PC reste dans le firmware : démarrage, vie au repos, humeurs, chill, sommeil, réactions de base, et les animations des plugins de base (avions, incognito). La carte reste pleinement autonome (voir l'humeur « seul » dans [IDEAS.md](IDEAS.md)).
@@ -627,3 +628,41 @@ Règle : **un changement de format ou de protocole commence par une ADR et une m
 - **À concevoir au moment de le coder** : format du fichier d'animation d'un plugin et son validateur ; commande de protocole pour transmettre une définition (taille, CRC, réponse) ; identifiants dynamiques par plugin (pas de collision avec les animations intégrées) ; budget mémoire réservé sur la carte ; renvoi après reconnexion ou redémarrage de la carte ; limites (nombre de clés, de formes, durée) pour qu'un plugin ne puisse pas bloquer la carte.
 - **Conséquences** : un plugin inédit s'installe sans reflasher la carte. Le firmware ne grossit qu'avec les animations de base. Le moteur d'animation actuel (clés + accessoires en données) est déjà compatible : seule la provenance des données change.
 
+---
+
+## ADR-040 — Animations fournies par les plugins : fichier, commande `DEF`, mémoire
+
+- **Statut** : Accepté (2026-12-11). Tranche les points « À concevoir » de l'ADR-034. Choix faits sans l'utilisateur (occupé) : à relire, chaque valeur est un réglage.
+- **Contexte** : ADR-034 veut qu'un plugin apporte ses animations et accessoires sans reflasher. Le moteur de la carte joue déjà des données (clés de pose, pistes d'accessoires, costume, formes) : il suffit de les remplir depuis le PC.
+- **Décision — fichier** ([PACK_FORMAT.md](PACK_FORMAT.md) §13) :
+  - Un plugin dépose un fichier **`anims.yaml`** dans son dossier, à côté de `plugin.yaml`. Absent = pas d'animation propre. Le cœur le lit au chargement.
+  - Il décrit des **accessoires** (formes `rect`, `hole`, `line`, `face`) et des **animations** (clés de pose au format §4, pistes d'accessoires, costume, éléments du visage). Les noms sont locaux au plugin.
+  - Seuls les paramètres que la carte sait dessiner sont acceptés (`eyes.open`, `eyes.pupil`, `eyes.side`, `brows.tilt`, `mouth.curve`, `mouth.open`). Un paramètre absent d'une clé garde la valeur de la clé précédente (la première part de la pose neutre). Interpolation toujours douce (`in_out`), une seule couche (réaction) : c'est ce que fait le moteur.
+  - **Validateur** dans le cœur (`host/internal/defs`) : champs inconnus refusés, plages des paramètres, temps croissants, références d'accessoires, limites ci-dessous. Fichier invalide = le plugin tourne quand même, sans ses animations (repli texte seul) ; l'erreur est journalisée.
+- **Décision — limites** (pour qu'un plugin ne puisse pas bloquer ni remplir la carte) :
+
+| Élément | Limite |
+|---|---|
+| Animations par plugin | 4 |
+| Accessoires par plugin | 4 |
+| Clés par animation | 32 |
+| Pistes d'accessoires par animation | 8 |
+| Formes par accessoire | 48 |
+| Durée (dernière clé, fin de piste, début du costume) | 30 000 ms |
+
+- **Décision — identifiants** : plage **64 à 79** réservée aux définitions dynamiques, pour les animations comme pour les accessoires (les intégrés restent sous 64). Le cœur les attribue au démarrage, dans l'ordre des plugins puis du fichier. Dans `notify`, le nom d'animation est cherché d'abord parmi celles du plugin, puis parmi les intégrées : un plugin ne voit jamais les animations d'un autre.
+- **Décision — protocole** ([PROTOCOL.md](PROTOCOL.md) §4.10) : commande **`DEF`**, sur le modèle du `PACK` reporté, en plus petit.
+  - `DEF RESET` efface toutes les définitions ; `DEF BEGIN <anim|prop> <id> <taille> <crc32>` ; `DEF DATA <n> <hex>` (48 octets par ligne, en hexadécimal : pas de base64 à décoder sur la carte) ; `DEF END` vérifie taille et CRC32, décode, valide, puis active. Chaque ligne reçoit `OK DEF` ou `ERR DEF_…` ; le cœur attend la réponse avant la ligne suivante (contrôle de flux simple).
+  - Définition **binaire compacte**, valeurs de pose quantifiées à 1/127 (PACK_FORMAT §4) : 9 octets par clé, 9 par piste, 5 par forme. Une animation maximale fait 366 octets.
+  - La carte revalide tout (tailles, nombres, temps, accessoires existants) : elle ne fait jamais confiance au PC.
+- **Décision — mémoire de la carte** (`firmware/src/dyn.h`) : réserves **statiques** en RAM, pas d'allocation dynamique : 16 animations, 16 accessoires, 192 clés, 64 pistes, 384 formes en tout, et un tampon de réception de 512 octets. Environ **10 Ko** sur ~320 Ko. Réserve pleine : `ERR DEF_FULL`, l'animation manque, la note s'affiche en texte seul. Pas d'effacement individuel : on efface tout (`DEF RESET`) et on renvoie tout, ce qui évite toute fragmentation.
+- **Décision — renvoi** :
+  - À chaque connexion (poignée de main réussie), le cœur envoie `DEF RESET`, les accessoires, puis les animations, **puis** l'humeur et les notes en cours (une note dont l'animation n'est pas encore là serait jouée en texte seul).
+  - La réponse au `PING` porte `defs=<n>` (nombre de définitions en mémoire). Si ce nombre ne correspond plus à ce qui a été accepté (carte redémarrée sans coupure USB), le cœur refait tout l'envoi de connexion. Une ancienne carte, sans `defs=`, n'est pas surveillée.
+- **Décision — repli** : animation absente (pas reçue, refusée, réserve pleine, ancienne carte) → `ERR UNKNOWN_ANIM`, la note s'affiche en texte seul, comme avant.
+- **Exemple** : `connectors/demo/anims.yaml` : une enveloppe arrive par la droite, Claudy la regarde, surpris, puis sourit ; elle reste dans le coin tant que la note est affichée.
+- **Conséquences** :
+  - Un plugin inédit apporte son visuel sans reflasher ; le firmware ne grossit pas.
+  - Les définitions sont perdues au redémarrage de la carte (RAM) : c'est voulu, le cœur les renvoie. Sans PC, Claudy n'a que ses animations intégrées (ADR-034).
+  - Un `DEF RESET` pendant qu'une animation dynamique est jouée ne l'interrompt pas : les octets sont réécrits à l'identique par le renvoi qui suit.
+  - Pas de rotation ni d'autres couches pour les plugins (le moteur ne les a pas). À ajouter au moteur d'abord, puis au format (`format: 2`).

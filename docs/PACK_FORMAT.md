@@ -1,7 +1,7 @@
 # Claude Companion — Format des packs
 
 Format : **1**
-Statut : **format de fichier reporté après la V1 (ADR-027).** En V1, les animations sont des tables C++ dans le firmware. Les sections §4 (poses), §5 (animations, couches, clés) et §6 (humeurs) restent la référence de leur **structure**. Les sections sur le dossier source, le binaire `.cface` et `cfc` ne s'appliquent pas à la V1.
+Statut : **format de fichier reporté après la V1 (ADR-027).** En V1, les animations sont des tables C++ dans le firmware, plus celles que les plugins fournissent dans leur `anims.yaml` (§13, ADR-040). Les sections §4 (poses), §5 (animations, couches, clés) et §6 (humeurs) restent la référence de leur **structure**. Les sections sur le dossier source, le binaire `.cface` et `cfc` ne s'appliquent pas à la V1.
 
 Un pack décrit l'apparence et le comportement du compagnon. Il existe sous deux formes :
 
@@ -269,3 +269,49 @@ Ce pack minimal suffit pour un premier test sur matériel : un visage qui cligne
 - Valeur exacte de la quantification (1/127 ou 1/100) : à trancher au moment du compilateur, en fonction des tests visuels.
 - Format de la génération de variantes (émotion × modificateur) : prévu comme extension, pas en v1.
 - Mécanisme de signature des packs partagés : hors v1.
+
+## 13. Animations fournies par un plugin (`anims.yaml`, ADR-040)
+
+Un plugin peut apporter ses propres accessoires et animations dans un fichier `anims.yaml`, posé à côté de son `plugin.yaml`. Le cœur le valide au chargement, attribue des identifiants (64 à 79) et l'envoie à la carte (PROTOCOL.md §4.10). Le plugin les demande par leur nom dans `notify`, comme une animation intégrée.
+
+```yaml
+format: 1
+props:
+  - id: letter            # minuscules, chiffres, - et _ ; 24 caractères au plus
+    face: false           # true : suit le flottement du visage ; false : fixe dans l'écran
+    shapes:               # grille 80×80, entiers de -128 à 127
+      - rect: [62, 3, 16, 11]   # rectangle plein : x, y, largeur, hauteur
+      - hole: [63, 4, 14, 9]    # rectangle de la couleur du fond
+      - line: [63, 4, 7, 5]     # trait de (x, y) à (x + l, y + h)
+anims:
+  - id: letter
+    features: [eyes, mouth]     # éléments que l'animation peut montrer (ADR-019) ; yeux par défaut
+    keys:                       # t en ms depuis le début, strictement croissant
+      - { t: 250, eyes: { pupil: [0.9, -0.6] }, mouth: { open: 0.3 } }
+      - { t: 1600, eyes: { pupil: [0, 0] }, mouth: { curve: 0.6, open: 0 } }
+      - { t: 2900, mouth: { curve: 0.2 } }
+    tracks:                     # accessoire visible de t0 à t1, déplacé de `from` à `to`
+      - { prop: letter, t0: 0, t1: 600, from: [30, 0], to: [0, 0] }
+    costume: { prop: letter, from: 600 }   # gardé tant que la note est affichée
+```
+
+Paramètres de pose acceptés (ceux que la carte dessine) :
+
+| Paramètre | Plage | Défaut (pose neutre) |
+|---|---|---|
+| `eyes.open` | 0 à 1 | 1 |
+| `eyes.pupil` | [-1, 1] × [-1, 1] | [0, 0] |
+| `eyes.side` | -1 à 1 (ouverture ajoutée à un seul œil, >0 droit) | 0 |
+| `brows.tilt` | -1 à 1 | 0 |
+| `mouth.curve` | -1 à 1 | 0.2 |
+| `mouth.open` | 0 à 1 | 0 |
+
+Règles :
+
+- Un paramètre absent d'une clé garde la valeur de la clé précédente ; la première clé part de la pose neutre. L'animation part de la pose affichée et va vers la première clé.
+- Interpolation toujours douce (`in_out`), pas de couche : une animation de plugin est une réaction (§5.1), comme les animations intégrées des notes.
+- Finir sur une pose proche de la pose neutre : à la fin, le visage reprend la vie au repos sans transition.
+- Tout champ inconnu (`eyes.size`, `ease`, `layer`…) est une erreur : la carte ne saurait pas le jouer.
+- Un nom d'animation du plugin passe avant une animation intégrée du même nom, pour ce plugin seulement.
+- Limites : 4 animations et 4 accessoires par plugin, 32 clés et 8 pistes par animation, 48 formes par accessoire, 30 000 ms pour la dernière clé, la fin d'une piste et le début du costume.
+- Fichier invalide : le plugin est lancé quand même, sans ses animations ; ses notes s'affichent en texte seul. L'erreur est dans le journal du cœur.
