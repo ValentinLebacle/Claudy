@@ -659,14 +659,16 @@ Une source qui ne répond pas est désactivée et signalée une fois dans le jou
 - **15 min au moins entre deux réactions**, toutes mesures confondues (soit 4 par heure au plus, le budget de l'ADR-025). Une mesure ne peut redéclencher qu'après être repassée sous son seuil de sortie.
 - **Grâce** de 2 min après le démarrage du connecteur, le réveil et le déverrouillage (tout est chargé à ce moment-là).
 - **Pause** pendant le verrouillage et la veille (`listens`, ADR-024).
-- Plusieurs mesures au-dessus en même temps : la plus haute par rapport à son seuil est affichée.
+- Le délai de 15 min s'applique entre deux épisodes, pas aux mesures qui rejoignent une note déjà affichée (point 4 bis).
 
-**4. Note** : animation `overdrive`, texte de la stat au moment du déclenchement (`CPU 97 %`, `GPU 99 %`, `RAM 93 %`), **priorité 25** (au-dessus du clin d'œil incognito à 20, sous les avions à 30 et les alertes à 60), **ttl 30 s**, non actionnable. Clé = la mesure (`cpu`, `gpu`, `ram`). Le texte n'est pas mis à jour pendant l'affichage (ce serait rejouer l'animation).
+**4. Note** : animation `overdrive`, une seule note de clé `load`, **priorité 25** (au-dessus du clin d'œil incognito à 20, sous les avions à 30 et les alertes à 60), **ttl 60 s** (précision de l'utilisateur : une réaction ponctuelle, mais qui dure un peu plus que 30 s), non actionnable. Texte = la stat au moment du déclenchement (`CPU 97 %`).
+
+**4 bis. Plusieurs stats à fond : elles s'ajoutent une par une** (demande de l'utilisateur). Tant que la note est affichée, une autre mesure qui tient 20 s au-dessus de son seuil **rejoint** la note sans attendre le délai de 15 min : le connecteur renvoie la note avec le texte complété, Claudy rejoue l'excitation (il s'emballe un peu plus) et les 60 s repartent. Texte : `CPU 97 %` → `CPU 97 %|GPU 99 %` → `CPU 97% GPU 99%|RAM 93 %` (à trois, la première ligne est tassée pour tenir dans les 240 px de l'écran). Les mesures qui passent la même seconde entrent ensemble, la plus haute par rapport à son seuil en premier. Une mesure qui redescend reste affichée (renvoyer la note rejouerait l'excitation) ; la note est retirée quand **toutes** ses mesures sont repassées sous leur seuil de sortie, sinon elle s'en va au bout de 60 s.
 
 **5. Rendu (firmware)** : animation `ANIM_OVERDRIVE` = **12**, accessoire `PROP_FLAMES` = **8** (numéros réservés pour cette branche).
 - Environ 3 s : yeux écarquillés, sourcils levés, grand sourire bouche ouverte ; Claudy **tremble** (le regard vibre de gauche à droite toutes les 60 ms, ce qui fait trembler tout le bloc des yeux) ; trois **flammes** jaillissent du haut de la tête et vacillent (l'accessoire saute d'un pixel toutes les 120 ms).
 - Ensuite les flammes restent en **costume** tant que la note est affichée.
-- **Quand la charge redescend** sous le seuil de sortie, le connecteur envoie `clear` : les flammes s'éteignent et Claudy reprend sa vie au repos. Sinon la note s'en va seule au bout de 30 s, même si le PC reste chargé (c'est une réaction, pas une jauge ; l'ADR-025 §6 réserve l'état durable à une future humeur « effort »).
+- **Quand la charge redescend** (toutes les mesures de la note) sous le seuil de sortie, le connecteur envoie `clear` : les flammes s'éteignent et Claudy reprend sa vie au repos. Sinon la note s'en va seule au bout de 60 s, même si le PC reste chargé (c'est une réaction, pas une jauge ; l'ADR-025 §6 réserve l'état durable à une future humeur « effort »).
 - Pour garder un petit diff pendant que d'autres branches remplissent les numéros 7 à 11 et 4 à 7, l'animation 12 et l'accessoire 8 sont déclarés dans un fichier à part (`firmware/src/overdrive.h`), et `findAnim` / `findProp` les cherchent avant leurs tables. À la fusion, on pourra les replier dans les tables.
 
 **6. Confidentialité** : les mesures et le profil restent sur le PC ; seul le texte de la note (`CPU 97 %`) part vers la carte, par USB. Pas de réseau, aucun nom de processus lu ni journalisé.

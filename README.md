@@ -51,7 +51,9 @@ des yeux, met sa casquette et affiche l'indicatif. Un appui ouvre le suivi du vo
   ni journalisés.
 - **Stats PC** (`connectors/pcstats`) : CPU, GPU ou RAM au-dessus d'un seuil inhabituel
   pour ce PC pendant 20 s → Claudy tremble, des flammes lui sortent de la tête et il
-  affiche la stat (« CPU 97 % ») ; elles s'éteignent quand la charge redescend. Le seuil
+  affiche la stat (« CPU 97 % ») pendant 60 s au plus ; si d'autres stats s'emballent,
+  elles s'ajoutent une par une et il repart de plus belle. Les flammes s'éteignent
+  quand la charge redescend. Le seuil
   est appris sur l'usage habituel du PC (`profile.json`), 15 min au moins entre deux
   réactions. Mesures Windows natives, rien ne sort du PC. Test : `pcstats.exe -once`.
 

@@ -30,7 +30,7 @@ func TestDetector(t *testing.T) {
 	} else {
 		t.Fatal("aucune réaction à 99 % soutenu")
 	}
-	if a := run(50, 10*time.Second); len(a) != 1 || a[0].notify || a[0].key != "cpu" {
+	if a := run(50, 10*time.Second); len(a) != 1 || a[0].notify {
 		t.Fatalf("retrait attendu quand la charge redescend, eu %v", a)
 	}
 	if a := run(99, 5*time.Minute); len(a) != 0 { // réarmé, mais moins de 15 min
@@ -51,6 +51,41 @@ func TestDetector(t *testing.T) {
 	}
 	if a := run(99, 30*time.Minute); len(a) != 0 { // jamais repassé sous la sortie
 		t.Fatalf("pas de nouvelle réaction sans redescendre : %v", a)
+	}
+}
+
+// Plusieurs stats à fond : elles s'ajoutent une par une à la note affichée, sans
+// attendre le délai entre deux épisodes ; la note part quand toutes sont redescendues.
+func TestStacking(t *testing.T) {
+	c, _ := loadConfig("absent.yaml")
+	d := newDetector(c)
+	now := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	d.resume(now)
+	run := func(cpu, gpu, ram float64, dur time.Duration) []action {
+		var acts []action
+		for end := now.Add(dur); now.Before(end); now = now.Add(2 * time.Second) {
+			acts = append(acts, d.step(now, []float64{cpu, gpu, ram})...)
+		}
+		return acts
+	}
+	run(10, 10, 40, 3*time.Minute) // fin de la grâce
+	if a := run(99, 10, 40, 22*time.Second); len(a) != 1 || a[0].text != "CPU 99 %" {
+		t.Fatalf("CPU seul attendu, eu %v", a)
+	}
+	if a := run(99, 98, 40, 22*time.Second); len(a) != 1 || a[0].text != "CPU 99 %|GPU 98 %" {
+		t.Fatalf("GPU ajouté attendu, eu %v", a)
+	}
+	if a := run(50, 98, 40, 10*time.Second); len(a) != 0 { // le CPU redescend, le GPU tient
+		t.Fatalf("rien à changer tant qu'une stat tient, eu %v", a)
+	}
+	if a := run(99, 98, 93, 22*time.Second); len(a) != 1 || a[0].text != "CPU 99% GPU 98%|RAM 93 %" {
+		t.Fatalf("RAM ajoutée (et CPU pas en double) attendue, eu %v", a)
+	}
+	if a := run(50, 50, 50, 4*time.Second); len(a) != 1 || a[0].notify {
+		t.Fatalf("retrait attendu quand tout redescend, eu %v", a)
+	}
+	if a := run(99, 99, 99, time.Minute); len(a) != 0 { // nouvel épisode : délai de 15 min
+		t.Fatalf("nouvel épisode trop tôt : %v", a)
 	}
 }
 

@@ -3,6 +3,9 @@ package main
 import (
 	"fmt"
 	"math"
+	"slices"
+	"sort"
+	"strings"
 	"time"
 )
 
@@ -56,7 +59,6 @@ const exitGap = 10 // seuil de sortie = entrée − 10 points (hystérésis)
 
 type metric struct {
 	name string // affiché : « CPU », « GPU », « RAM »
-	key  string // clé de la note : « cpu », « gpu », « ram »
 	lim  limits
 	prof profile
 
@@ -64,24 +66,29 @@ type metric struct {
 	winN     int
 	winStart time.Time
 
-	above     time.Time // début du dépassement du seuil d'entrée (zéro : en dessous)
-	armed     bool      // repassée sous le seuil de sortie depuis la dernière réaction
-	shownTill time.Time // fin d'affichage de sa note
+	above  time.Time // début du dépassement du seuil d'entrée (zéro : en dessous)
+	armed  bool      // repassée sous le seuil de sortie depuis sa dernière réaction
+	val    float64   // valeur affichée (au moment où elle a rejoint la note)
+	margin float64   // écart au seuil, pour l'ordre d'entrée
 }
+
+const noteKey = "load" // une seule note, les mesures s'y ajoutent (ADR-041 §4 bis)
 
 type detector struct {
 	metrics    []*metric
 	hold       time.Duration // durée au-dessus du seuil avant de réagir
-	gap        time.Duration // délai minimum entre deux réactions
+	gap        time.Duration // délai minimum entre deux épisodes
 	grace      time.Duration // silence après démarrage, réveil, déverrouillage
 	ttl        time.Duration
-	last       time.Time // dernière réaction
+	last       time.Time // début du dernier épisode
 	quietUntil time.Time
+	ep         []*metric // mesures de la note affichée, dans l'ordre d'entrée
+	shownTill  time.Time // fin d'affichage de la note
 }
 
 type action struct {
-	notify    bool // false : clear
-	key, text string
+	notify bool // false : clear
+	text   string
 }
 
 // resume : (re)démarrage, réveil ou déverrouillage. Silence pendant la grâce, et
@@ -93,12 +100,13 @@ func (d *detector) resume(now time.Time) {
 	}
 }
 
-// step applique une mesure par métrique (NaN : source absente) et renvoie les
-// notes à envoyer ou à retirer.
+// step applique une mesure par métrique (NaN : source absente) et renvoie la note
+// à envoyer (complétée) ou à retirer.
 func (d *detector) step(now time.Time, vals []float64) []action {
-	var acts []action
-	var best *metric
-	var bestV, bestMargin float64
+	if !now.Before(d.shownTill) {
+		d.ep = nil // note expirée
+	}
+	var ready []*metric
 	for i, m := range d.metrics {
 		v := vals[i]
 		if math.IsNaN(v) {
@@ -118,27 +126,65 @@ func (d *detector) step(now time.Time, vals []float64) []action {
 		switch {
 		case v < entry-exitGap:
 			m.armed, m.above = true, time.Time{}
-			if now.Before(m.shownTill) { // la charge est redescendue : on éteint
-				m.shownTill = time.Time{}
-				acts = append(acts, action{key: m.key})
-			}
 		case v < entry:
 			m.above = time.Time{}
 		default:
 			if m.above.IsZero() {
 				m.above = now
 			}
-			if m.armed && now.Sub(m.above) >= d.hold && v-entry >= bestMargin {
-				best, bestV, bestMargin = m, v, v-entry
+			if m.armed && now.Sub(m.above) >= d.hold {
+				m.val, m.margin = v, v-entry
+				ready = append(ready, m)
 			}
 		}
 	}
-	if best != nil && !now.Before(d.quietUntil) && (d.last.IsZero() || now.Sub(d.last) >= d.gap) {
-		d.last = now
-		best.armed = false
-		best.shownTill = now.Add(d.ttl)
-		acts = append(acts, action{notify: true, key: best.key,
-			text: fmt.Sprintf("%s %d %%", best.name, int(math.Round(bestV)))})
+
+	var acts []action
+	if len(d.ep) > 0 && allArmed(d.ep) { // toute la charge est redescendue : on éteint
+		d.ep, d.shownTill = nil, time.Time{}
+		acts = append(acts, action{})
 	}
-	return acts
+	open := len(d.ep) > 0
+	if len(ready) == 0 || (!open && (now.Before(d.quietUntil) || (!d.last.IsZero() && now.Sub(d.last) < d.gap))) {
+		return acts
+	}
+	if !open {
+		d.last = now
+	}
+	sort.SliceStable(ready, func(i, j int) bool { return ready[i].margin > ready[j].margin })
+	added := false
+	for _, m := range ready {
+		m.armed = false // déjà dans la note (redescendue puis remontée) : rien à ajouter
+		if !slices.Contains(d.ep, m) {
+			d.ep = append(d.ep, m)
+			added = true
+		}
+	}
+	if !added {
+		return acts
+	}
+	d.shownTill = now.Add(d.ttl)
+	return append(acts, action{notify: true, text: d.text()})
+}
+
+func allArmed(ms []*metric) bool {
+	for _, m := range ms {
+		if !m.armed {
+			return false
+		}
+	}
+	return true
+}
+
+// text : « CPU 97 % », « CPU 97 %|GPU 99 % », « CPU 97% GPU 99%|RAM 93 % »
+// (à trois, la première ligne est tassée pour tenir sur l'écran).
+func (d *detector) text() string {
+	p := make([]string, len(d.ep))
+	for i, m := range d.ep {
+		p[i] = fmt.Sprintf("%s %d %%", m.name, int(math.Round(m.val)))
+	}
+	if len(p) == 3 {
+		return strings.ReplaceAll(p[0]+" "+p[1], " %", "%") + "|" + p[2]
+	}
+	return strings.Join(p, "|")
 }

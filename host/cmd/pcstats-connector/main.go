@@ -16,6 +16,7 @@ import (
 	"io/fs"
 	"log"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -61,7 +62,7 @@ type Config struct {
 }
 
 func loadConfig(path string) (*Config, error) {
-	c := &Config{HoldSeconds: 20, GapMinutes: 15, GraceSeconds: 120, TTLSeconds: 30, Priority: 25,
+	c := &Config{HoldSeconds: 20, GapMinutes: 15, GraceSeconds: 120, TTLSeconds: 60, Priority: 25,
 		CPU: [2]float64{60, 95}, GPU: [2]float64{60, 95}, RAM: [2]float64{75, 92}}
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -89,10 +90,10 @@ func newDetector(c *Config) *detector {
 		ttl:   time.Duration(c.TTLSeconds) * time.Second,
 	}
 	for _, m := range []struct {
-		name, key string
-		l         [2]float64
-	}{{"CPU", "cpu", c.CPU}, {"GPU", "gpu", c.GPU}, {"RAM", "ram", c.RAM}} {
-		d.metrics = append(d.metrics, &metric{name: m.name, key: m.key, lim: limits{m.l[0], m.l[1]}, armed: true})
+		name string
+		l    [2]float64
+	}{{"CPU", c.CPU}, {"GPU", c.GPU}, {"RAM", c.RAM}} {
+		d.metrics = append(d.metrics, &metric{name: m.name, lim: limits{m.l[0], m.l[1]}, armed: true})
 	}
 	return d
 }
@@ -109,14 +110,14 @@ func loadProfiles(path string, d *detector) {
 		return
 	}
 	for _, m := range d.metrics {
-		m.prof = p[m.key]
+		m.prof = p[strings.ToLower(m.name)]
 	}
 }
 
 func saveProfiles(path string, d *detector) {
 	p := map[string]profile{}
 	for _, m := range d.metrics {
-		p[m.key] = m.prof
+		p[strings.ToLower(m.name)] = m.prof
 	}
 	raw, _ := json.Marshal(p)
 	if err := os.WriteFile(path, raw, 0o644); err != nil {
@@ -181,11 +182,11 @@ func main() {
 				for _, a := range d.step(time.Now(), v) {
 					if a.notify {
 						logf.Printf("à fond : %s", a.text)
-						send(message{Type: "notify", Key: a.key, Anim: "overdrive", Text: a.text,
+						send(message{Type: "notify", Key: noteKey, Anim: "overdrive", Text: a.text,
 							TTL: c.TTLSeconds, Priority: &c.Priority})
 					} else {
-						logf.Printf("%s redescendu", a.key)
-						send(message{Type: "clear", Key: a.key})
+						logf.Printf("charge redescendue")
+						send(message{Type: "clear", Key: noteKey})
 					}
 				}
 			}
@@ -225,9 +226,7 @@ func main() {
 			mu.Lock()
 			saveProfiles(*profPath, d)
 			mu.Unlock()
-			for _, k := range []string{"cpu", "gpu", "ram"} {
-				send(message{Type: "clear", Key: k})
-			}
+			send(message{Type: "clear", Key: noteKey})
 			return
 		}
 	}

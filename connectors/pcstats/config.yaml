@@ -2,7 +2,7 @@
 hold_seconds: 20     # charge soutenue au-dessus du seuil avant de réagir
 gap_minutes: 15      # délai minimum entre deux réactions, toutes mesures confondues
 grace_seconds: 120   # silence après démarrage, réveil et déverrouillage
-ttl_seconds: 30      # durée d'affichage au plus (retirée plus tôt si la charge redescend)
+ttl_seconds: 60      # durée d'affichage au plus (retirée plus tôt si la charge redescend)
 priority: 25         # au-dessus d'incognito (20), sous les avions (30)
 # Seuil d'entrée appris (profile.json, effacer pour réapprendre), borné à [plancher, plafond] en %.
 cpu: [60, 95]
