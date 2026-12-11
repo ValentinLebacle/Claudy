@@ -20,6 +20,10 @@ class BootAnim {
   // pour que l'animation reste lisible même si l'init est très rapide.
   void markReady() { ready_ = true; }
 
+  // Rendormir Claudy (PC en veille) : retour au sommeil, sans réveil tant que
+  // markReady() n'est pas rappelé. Le réveil rejoue la même séquence qu'au démarrage.
+  void sleep(unsigned long now) { start(now); }
+
   BootStage stage() const { return stage_; }
 
   // Pose à l'instant `now` (en millisecondes).

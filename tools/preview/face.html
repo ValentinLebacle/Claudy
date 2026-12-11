@@ -25,7 +25,6 @@
   <button id="replay">Rejouer le démarrage</button>
   <button id="manual">Mode manuel</button>
   <button id="palette">Palette : ambre</button>
-  <button id="da">DA : simple</button>
 </div>
 <div class="row" id="emotions"></div>
 <div class="sliders" id="sliders"></div>
@@ -70,7 +69,7 @@ function bootSequence(elapsedMs) {
   // Le sommeil ne montre que les yeux ; le réveil ajoute bouche et sourcils
   if (elapsedMs < sleepEnd) return { stage: 'SLEEP', pose: sleepPose(elapsedMs), features: ['eyes'] };
   const wakeT = elapsedMs - sleepEnd;
-  if (wakeT >= WAKE_MS) return { stage: 'IDLE', pose: neutral(), features: ['eyes', 'mouth'] };
+  if (wakeT >= WAKE_MS) return { stage: 'IDLE', pose: neutral(), features: ['eyes'] };  // bouche cachée au repos
   return { stage: 'WAKE', pose: wakePose(wakeT, sleepPose(sleepEnd)), features: ['eyes', 'brows', 'mouth'] };
 }
 
@@ -96,8 +95,6 @@ setPalette('ambre');
 const EYE_SHAPE = 'square';
 // Pupilles visibles ou non (style.pupils dans le pack). Sans pupille, le regard décale l'œil.
 const SHOW_PUPILS = false;
-// Variante de direction artistique : 'simple' (œil plein) ou 'detail' (paupière et reflet)
-let DA = 'simple';
 
 function draw(p) {
   ctx.fillStyle = BG; ctx.fillRect(0, 0, 80, 80);
@@ -112,17 +109,9 @@ function draw(p) {
       const ry = Math.max(1, 9 * p.eyeOpen);
       if (EYE_SHAPE === 'square' && !SHOW_PUPILS) {
         // Yeux carrés sans pupille : le regard décale tout le bloc de l'œil
-        const ox = p.pupilX * 1.5, oy = p.pupilY * 1;
+        const ox = p.pupilX * 3, oy = p.pupilY * 1;
         const x0 = e.x - 6 + ox, y0 = cy - ry + oy, h = ry * 2;
         ctx.fillRect(x0, y0, 12, h);
-        if (DA === 'detail') {
-          // Paupière : bande du haut qui descend quand l'œil se ferme
-          ctx.fillStyle = BG;
-          ctx.fillRect(x0, y0, 12, (1 - p.eyeOpen) * h * 0.5);
-          // Reflet : petit carré clair en haut à gauche, lisible même en noir sur orange
-          if (p.eyeOpen > 0.5) ctx.fillRect(x0 + 2, y0 + 2, 2, 2);
-          ctx.fillStyle = AMBER;
-        }
       } else if (EYE_SHAPE === 'square') {
         // Yeux carrés avec pupille carrée
         ctx.fillRect(e.x - 6, cy - ry, 12, ry * 2);
@@ -196,10 +185,6 @@ function frame(now) {
 
 document.getElementById('replay').onclick = () => { manualMode = false; bootStart = performance.now(); };
 document.getElementById('manual').onclick = () => { manualMode = !manualMode; };
-document.getElementById('da').onclick = () => {
-  DA = DA === 'simple' ? 'detail' : 'simple';
-  document.getElementById('da').textContent = 'DA : ' + DA;
-};
 let paletteName = 'ambre';
 document.getElementById('palette').onclick = () => {
   paletteName = paletteName === 'ambre' ? 'orange' : 'ambre';

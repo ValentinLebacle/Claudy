@@ -32,10 +32,10 @@ Règles :
 | ADR-002 | Liaison USB série en texte avec CRC-8 | Accepté |
 | ADR-003 | Visage paramétrique, grille 80×80 agrandie ×3 | Accepté |
 | ADR-004 | Animations stockées sur la carte, le PC n'envoie que des événements | Accepté |
-| ADR-005 | Packs : source YAML compilé en binaire `.cface` | Accepté |
+| ADR-005 | Packs : source YAML compilé en binaire `.cface` | Reporté après la V1, remplacé par ADR-027 |
 | ADR-006 | Cœur Windows en Go | Accepté |
 | ADR-007 | Connecteurs en processus séparés, protocole JSON par ligne | Accepté |
-| ADR-008 | Registre d'événements unique (`schema/events.yaml`) | Accepté |
+| ADR-008 | Registre d'événements unique (`schema/registry.yaml`) | Accepté |
 | ADR-009 | Priorités d'animation et file d'attente à un élément | Accepté |
 | ADR-010 | Détection de Claude Code par hooks, sans appel à l'API | À valider |
 | ADR-011 | Firmware en PlatformIO avec le framework Arduino | Accepté |
@@ -46,13 +46,22 @@ Règles :
 | ADR-016 | Test de liaison avant tout affichage | Accepté |
 | ADR-017 | Yeux carrés pour le Claudy mini | Accepté |
 | ADR-018 | Palette orange avec traits noirs | À valider |
-| ADR-019 | Éléments du visage à la demande selon l'émotion | À valider |
+| ADR-019 | Éléments du visage à la demande selon l'émotion | Accepté |
 | ADR-020 | Déclencheurs : veille, processus, présence | À valider (veille et processus) / Présence reportée |
 | ADR-021 | Capteur de présence PIR sur la carte | Abandonné pour la V1 (aucun capteur sur la carte) |
-| ADR-022 | Texte court affiché sur l'écran (commande `SAY`) | À valider |
-| ADR-023 | Bouton physique sur la carte, envoyé au PC | À valider |
+| ADR-022 | Texte court affiché sur l'écran (commande `SAY`) | Remplacé par ADR-026 (texte intégré à `NOTE`) |
+| ADR-023 | Bouton physique sur la carte, envoyé au PC | Accepté, précisé par ADR-026 |
 | ADR-024 | Les connecteurs peuvent écouter des événements (`listens`) | À valider |
 | ADR-025 | Événements de stats PC, rares et adaptés à l'usage | À valider |
+| ADR-026 | Notifications actionnables : `NOTE`, `CLEAR` et bouton lié à la notification affichée | Accepté |
+| ADR-027 | V1 : animations intégrées au firmware, format `.cface` et `PACK` reportés | Accepté |
+| ADR-028 | Vie au repos : clignements, coups d'œil, flottement | Accepté |
+| ADR-029 | Humeurs selon l'état du PC : surveillance et sommeil | Accepté |
+| ADR-030 | Composition légère (accessoires) et connecteur avions | Accepté |
+| ADR-031 | Les notifications respectent l'humeur | Accepté |
+| ADR-032 | Mode chill après un long calme | Accepté |
+| ADR-033 | Connecteur incognito : déguisement pendant la navigation privée | Accepté |
+| ADR-034 | Animations hybrides : intégrées au firmware + fournies par les plugins | Accepté (direction), à concevoir |
 
 ---
 
@@ -91,7 +100,7 @@ Règles :
 
 - **Statut** : Accepté
 - **Contexte** : Le compagnon ne doit jamais se figer ni saccader parce que le PC est lent, occupé ou déconnecté.
-- **Décision** : Les animations sont sur la carte. Le PC envoie des événements courts (`EVT`). La carte gère l'idle, les réactions et l'humeur seule.
+- **Décision** : Les animations sont sur la carte. Le PC envoie des ordres courts (`NOTE`, `MOOD`, voir ADR-026). La carte gère l'idle, les réactions et l'humeur seule.
 - **Conséquences** :
   - Le visage reste vivant même sans PC.
   - Les événements arrivés en retard sont jetés (ADR-009).
@@ -99,7 +108,7 @@ Règles :
 
 ## ADR-005 — Packs : source YAML compilé en binaire `.cface`
 
-- **Statut** : Accepté
+- **Statut** : Reporté après la V1, remplacé par ADR-027 (animations intégrées au firmware)
 - **Contexte** : Il faut un format lisible pour l'auteur et compact pour la carte. Les packs doivent pouvoir être mis à jour sans reflasher le firmware.
 - **Décision** :
   - Source en YAML (dossier de fichiers), référence de vérité.
@@ -134,11 +143,11 @@ Règles :
 
 - **Statut** : Accepté
 - **Contexte** : Les noms d'événements sont utilisés par le cœur, les connecteurs, les règles et le firmware. Une divergence serait silencieuse.
-- **Décision** : `schema/events.yaml` est la seule source. Un script génère les constantes côté PC et les identifiants numériques pour la carte. Un événement absent du registre est rejeté.
+- **Décision** : `schema/registry.yaml` est la seule source. Un script génère les constantes côté PC et les identifiants numériques pour la carte. Un événement absent du registre est rejeté.
 - **Conséquences** :
   - Ajouter un événement = une ligne dans le registre, puis génération.
   - Un identifiant numérique retiré reste réservé, pour ne pas mélanger deux événements.
-  - **Pas encore créé** : le fichier `schema/events.yaml` et le script de génération sont à écrire.
+  - **Pas encore créé** : le fichier `schema/registry.yaml` et le script de génération sont à écrire.
 
 ## ADR-009 — Priorités d'animation et file d'attente à un élément
 
@@ -240,7 +249,7 @@ Règles :
 
 ## ADR-019 — Éléments du visage à la demande selon l'émotion
 
-- **Statut** : À valider (idée de l'utilisateur)
+- **Statut** : Accepté (2026-12-10)
 - **Contexte** : Le visage de base est minimal : les yeux seuls. Les sourcils, la bouche et d'autres éléments n'apparaissent que lorsqu'une émotion les demande. Cela rend chaque expression plus lisible sur un petit écran.
 - **Décision proposée** : Chaque pose déclare les éléments visibles (`features`, par exemple `eyes`, `brows`, `mouth`). Les éléments absents ne sont pas dessinés. Exemple : sommeil = yeux seuls ; joie = yeux et bouche ; tristesse = yeux, sourcils et bouche.
 - **Conséquences** :
@@ -248,6 +257,10 @@ Règles :
   - Les transitions entre éléments qui apparaissent ou disparaissent doivent être adoucies, sinon le visage « saute ».
   - Le format de pack devra accepter une liste d'éléments par pose. À ajouter à [PACK_FORMAT.md](E:\Code\Superclaude\docs\PACK_FORMAT.md) si la décision est retenue.
   - La prévisualisation [tools/preview/face.html](E:\Code\Superclaude\tools\preview\face.html) comporte désormais des boutons d'émotions.
+- **Précisions de l'utilisateur (2026-12-10)** :
+  - **Bouche cachée par défaut.** Au repos, Claudy n'affiche que les yeux. La bouche et les sourcils n'apparaissent que pendant le réveil, une réaction ou une émotion qui les demande.
+  - **Pas d'apparition brutale en transition.** Chaque animation déclare les éléments qu'elle peut montrer (`features` dans `anims.h` : l'aviateur et l'accusé d'appui n'ont que les yeux). Et un élément autorisé n'est dessiné que lorsque la pose l'utilise vraiment (sourcils inclinés, bouche ouverte ou nettement courbée).
+  - **Direction artistique « détaillée » abandonnée.** La variante avec paupière et reflet dans l'œil n'est pas retenue : les yeux restent des blocs pleins (ADR-017). Le bouton « DA » est retiré de l'aperçu et du simulateur.
 - **Correction associée** : le sens du paramètre `brows.tilt` dans l'aperçu est aligné sur [PACK_FORMAT.md](E:\Code\Superclaude\docs\PACK_FORMAT.md) : négatif = colère, positif = tristesse.
 
 ## ADR-020 — Déclencheurs : veille, processus, présence
@@ -260,7 +273,7 @@ Règles :
 |---|---|---|
 | Mise en veille | `system.power.sleep` | Claudy s'endort (séquence de sommeil) |
 | Réveil | `system.power.wake` | Séquence de réveil, comme au démarrage |
-| Verrouillage | `system.session.locked` | Claudy surveille : regard méfiant (réaction `reaction.h`) |
+| Verrouillage | `system.session.locked` | Claudy surveille : regard menaçant (humeur `watch`, ADR-029) |
 | Déverrouillage | `system.session.unlocked` | Retour à l'état normal |
 | Élément notable | Événement d'un connecteur, par exemple un échec de build | Alerte de priorité 60 (ADR-009) |
 
@@ -282,7 +295,7 @@ Principes associés :
 
 Conséquences :
 - Ajouter un capteur demande une nouvelle broche et un pilote simple côté firmware.
-- Les nouveaux événements doivent être ajoutés à `schema/events.yaml` (ADR-008) avant usage.
+- Les nouveaux événements doivent être ajoutés à `schema/registry.yaml` (ADR-008) avant usage.
 - Les déclencheurs de présence et de veille sont à tester sur matériel avant d'être figés.
 
 ## ADR-021 — Capteur de présence PIR sur la carte, traitement local
@@ -302,7 +315,7 @@ Conséquences :
 
 ## ADR-022 — Texte court affiché sur l'écran de Claudy
 
-- **Statut** : À valider (demande de l'utilisateur : afficher le nom d'un avion qui survole une zone)
+- **Statut** : Remplacé par ADR-026. Le rendu du texte (bandeau, police 4×6, 40 caractères, `|`) reste valable ; seule la commande `SAY` est fusionnée dans `NOTE`.
 - **Contexte** : Certaines intégrations doivent afficher une information courte que le visage seul ne peut pas exprimer, par exemple l'indicatif et le type d'un avion. Jusqu'ici, `EVT <id> [arg]` ne transporte qu'un entier, et le firmware ne dessine que le visage.
 - **Décision proposée** :
   - Nouvelle commande `SAY <ttl-s> <prio> <texte>`, ajout compatible au protocole 1. Détail dans [PROTOCOL.md](PROTOCOL.md) §4.7.
@@ -323,10 +336,12 @@ Conséquences :
 - **Statut** : À valider (idée de l'utilisateur ; c'est le bouton évoqué dans l'ADR-021). Précisé par l'utilisateur : un seul bouton, simple contact.
 - **Contexte** : L'utilisateur veut appuyer sur un bouton de Claudy pour déclencher une action sur le PC, par exemple afficher le détail de l'avion affiché.
 - **Décision proposée** :
-  - **Un seul bouton**, contact simple entre une broche GPIO et la masse, avec pull-up interne. Broche à choisir sur le schéma de la Super Mini, en évitant les broches de démarrage (GPIO2, GPIO8, GPIO9).
+  - **Un seul bouton**, contact simple entre une broche GPIO et la masse, avec pull-up interne. Broche à choisir sur le schéma de la Super Mini, en évitant les broches de démarrage (GPIO2, GPIO8, GPIO9), les broches USB (GPIO18, GPIO19) et celles de l'écran.
+  - **Matériel** : un bouton poussoir momentané quelconque (bouton tactile 6×6 mm, ou bouton plus gros pour un objet de bureau). Deux fils, aucun autre composant grâce au pull-up interne.
+  - **Test sans attendre le bouton** : la Super Mini a un bouton BOOT relié à GPIO9. Il peut être lu comme entrée une fois la carte démarrée (l'appuyer pendant un reset fait passer la carte en mode téléversement). Il sert à valider la logique `INPUT` dès maintenant ; le bouton définitif ira sur une broche libre. À vérifier sur la carte.
   - Anti-rebond de 30 ms. Un appui = un message. Pas d'appui long ni de double appui en V1. Ils pourront être ajoutés plus tard comme argument optionnel, sans casser le protocole (ADR-012).
   - Message spontané de la carte vers le PC : `INPUT btn=1`. Détail dans [PROTOCOL.md](PROTOCOL.md) §4.8.
-  - Le cœur le traduit en événement générique `device.button.press`, déclaré dans `schema/events.yaml`. Le cœur ne sait pas à quoi sert le bouton.
+  - Le cœur le traduit en événement générique `device.button.press`, déclaré dans `schema/registry.yaml`. Le cœur ne sait pas à quoi sert le bouton.
   - Retour visuel local : la carte joue un petit clin d'œil à l'appui, même sans PC (principe 1).
 - **Conséquences** :
   - Premier message spontané de la carte hors `STATUS` et `HELLO` : le cœur doit lire les lignes non sollicitées.
@@ -419,18 +434,135 @@ Les plantages ne transmettent qu'une **catégorie**, jamais le nom de l'applicat
 | Clin d'œil | `system.power.plugged` / `.unplugged` | chargeur branché / débranché | — | 5 min | 10 | petit signe |
 | Jamais | usage instantané, valeurs dans le profil habituel, pics courts | | | | — | aucun événement |
 
-- L'argument de `EVT` (0 à 255) porte la valeur utile, par exemple 96 pour 96 %. Il est facultatif.
-- Le connecteur fait la **détection** (seuils, hystérésis, plafonds). Le `rules.yaml` du pack décide seulement de la **présentation** (animation, humeur, `cooldown` d'affichage).
+- La valeur utile, par exemple 96 %, peut être affichée dans le texte de la `NOTE` (ADR-026). Elle est facultative.
+- Le connecteur fait la **détection** (seuils, hystérésis, plafonds). La configuration du cœur (`config/`) décide seulement de la **présentation** (animation, humeur, `cooldown` d'affichage).
 - **Pas d'interface de gestion** : seuils, planchers, plafonds et sources actives sont dans `connectors/sysstats/config.yaml`. Le profil d'usage est un fichier séparé, qu'on peut effacer pour relancer l'apprentissage.
 
 - **Conséquences** :
   - Universel : aucun réglage n'est nécessaire. Claudy réagit après 10 minutes avec des seuils prudents, puis chaque PC affine sa propre normalité en continu. Les sources absentes se désactivent seules.
   - Claudy réagit à quelques événements par jour au plus, même sur un PC très sollicité.
   - Les températures ne font pas partie de la V1 : Windows ne les donne pas de façon fiable sans pilote tiers. Le bridage du CPU sert d'indicateur indirect de la chauffe.
-  - Les 22 événements ci-dessus doivent être ajoutés à `schema/events.yaml` (ADR-008) avant usage.
+  - Les 22 événements ci-dessus doivent être ajoutés à `schema/registry.yaml` (ADR-008) avant usage.
   - Les données de profil et les mesures restent sur le PC. Rien n'est envoyé à la carte hors des événements.
   - Les valeurs (percentiles, planchers, durées) sont des valeurs de départ : à régler après quelques semaines d'usage réel.
 
+## ADR-026 — Notifications actionnables : `NOTE`, `CLEAR` et bouton lié à la notification affichée
+
+- **Statut** : Accepté (cas concret de l'utilisateur : un avion dans une zone, une alerte critique Grafana)
+- **Contexte** : Le cas d'usage type est : une source sur le PC détecte quelque chose, Claudy affiche une animation, un texte ou les deux, avec une priorité choisie à l'avance, et un appui sur le bouton ouvre le lien correspondant sur le PC. Trois trous existaient :
+  1. Texte (`SAY`) et animation (`EVT`) étaient deux commandes, chacune dans sa file. L'une pouvait être jouée et l'autre attendre : l'affichage n'était pas cohérent.
+  2. Le bouton envoyait `device.button.press` à **tous** les connecteurs qui l'écoutent. Avec un avion et une alerte Grafana, un appui aurait ouvert les deux liens, sans savoir lequel était à l'écran.
+  3. Rien ne permettait de retirer une notification devenue fausse (avion sorti de la zone, alerte résolue).
+- **Décision** :
+  - **Une notification est une seule unité** : animation facultative, texte facultatif, priorité, durée, indicateur « action disponible ». Elle passe dans la file de l'ADR-009 en un seul bloc. Commande `NOTE`, détail dans [PROTOCOL.md](PROTOCOL.md) §4.2.
+  - **Chaque notification porte une référence** (`ref`, entier 1 à 65535) attribuée par le cœur. La carte retient la référence de la notification **affichée**.
+  - **Le bouton désigne ce qui est affiché** : `INPUT btn=1 ref=<n>`, ou `ref=0` si rien d'actionnable n'est à l'écran. Après l'appui, la notification est considérée comme lue et disparaît. La carte joue un clin d'œil local dans tous les cas.
+  - **`CLEAR ref=<n>`** retire une notification affichée ou en attente. Utilisé quand l'avion sort de la zone ou quand l'alerte Grafana passe à `resolved`.
+  - **L'action reste sur le PC.** La carte ne reçoit jamais d'URL : seulement une référence. Le cœur garde la table `ref → (connecteur, clé)` jusqu'à la fin du `ttl` plus 10 s de marge, puis l'oublie.
+  - **Routage** : sur `INPUT` avec une référence connue, le cœur envoie `{"type":"action","key":…}` **au seul connecteur** qui a créé la notification. Avec `ref=0`, le cœur émet l'événement générique `device.button.press` (ADR-024).
+  - **Priorité choisie à l'avance** : le connecteur propose une priorité ; le fichier de configuration du cœur peut la remplacer par source (choix de l'utilisateur, sans modifier le connecteur).
+  - Le connecteur n'ouvre que des liens `http` ou `https`, dans le navigateur par défaut.
+- **Exemples** :
+
+| Source | Clé (`key`) | Notification | Retrait (`CLEAR`) | Action au bouton |
+|---|---|---|---|---|
+| Avion dans la zone | indicatif, par exemple `AFR1234` | animation « avion », texte `AFR1234\|A320`, prio 60 | l'avion quitte la zone | page de suivi de l'avion |
+| Alerte Grafana | `fingerprint` de l'alerte | animation « alerte », texte du nom de l'alerte, prio 60 | webhook `status: resolved` | `dashboardURL`, `panelURL` ou à défaut `generatorURL` de l'alerte |
+
+  Champs Grafana vérifiés dans la documentation du webhook d'alerte de Grafana (`status`, `fingerprint`, `dashboardURL`, `panelURL`, `generatorURL`).
+- **Conséquences** :
+  - `SAY` (ADR-022) et `EVT` sont remplacés par `NOTE` avant toute implémentation : aucun firmware existant n'est cassé.
+  - Le connecteur Grafana doit recevoir un webhook, donc écouter sur un port local. Si Grafana tourne sur une autre machine, ce port doit être joignable et protégé (jeton partagé dans l'en-tête). À détailler à l'écriture du connecteur.
+  - Les noms d'animations utilisés par les connecteurs (`plane`, `alert`…) doivent exister dans le firmware : registre commun avec les événements (ADR-008, ADR-027).
+
+## ADR-027 — V1 : animations intégrées au firmware, format `.cface` et `PACK` reportés
+
+- **Statut** : Accepté (l'utilisateur indique que le format `.cface` ne correspond peut-être plus au projet)
+- **Contexte** : Toutes les animations sont embarquées sur la carte, et le PC n'envoie que des ordres et du texte. Le format `.cface`, le compilateur `cfc` et le téléversement `PACK` servaient à changer les animations sans reflasher. C'est beaucoup d'outillage pour un besoin qui n'existe pas encore en V1.
+- **Décision** :
+  - En V1, les animations sont des **tables de données C++ dans le firmware** (`firmware/src/anims/`), avec la même structure que [PACK_FORMAT.md](PACK_FORMAT.md) §4 et §5 : poses paramétriques, clés, couches, interpolation. On ajoute une animation en ajoutant une table, sans toucher au moteur.
+  - Les noms des animations et des événements viennent d'un **registre unique** `schema/registry.yaml`. Un petit script génère l'en-tête C++ (identifiants) et les constantes Go. C'est l'ADR-008 étendue aux animations.
+  - Le format `.cface`, `cfc` et la commande `PACK` sont **reportés** après la V1. Si le besoin revient (packs partagés, mise à jour sans reflasher), les tables C++ pourront être générées depuis du YAML sans changer le moteur.
+- **Conséquences** :
+  - Changer une animation demande de reflasher la carte. Acceptable : c'est fait depuis le PC en une commande.
+  - Plus de partition de packs à dimensionner en V1.
+  - `PACK_FORMAT.md` reste la référence de la **structure** des animations, pas d'un format de fichier.
+
+## ADR-028 — Vie au repos : clignements, coups d'œil, flottement
+
+- **Statut** : Accepté (2026-12-10, demande de l'utilisateur : « il est super statique »)
+- **Contexte** : Au repos, le visage restait figé. L'utilisateur veut un Claudy vivant, mais avec une boucle lente et irrégulière pour ne pas lasser.
+- **Décision** : La carte ajoute trois mouvements à la pose de repos (`firmware/src/idle.h`), calculés localement comme toutes les animations (ADR-027) :
+  - **Clignement** : 200 ms (fermeture 70, maintien 40, ouverture 90), toutes les 2,5 à 7 s au hasard ; un sur six est double.
+  - **Coup d'œil** : le bloc des yeux glisse sur le côté (parfois vers le haut) en 400 ms, reste 0,8 à 2,2 s, revient en 500 ms ; toutes les 8 à 18 s.
+  - **Flottement** : tout le visage monte et descend en sinusoïde, ±1,1 pixel de grille sur 7 s ; endormi, ±1,6 sur 9 s, comme une respiration.
+  - Clignements et coups d'œil sont suspendus pendant une réaction ou le démarrage, puis reprennent.
+- **Conséquences** :
+  - Le flottement est un décalage de tout le visage, pas un paramètre d'expression : il ne fait pas partie de la pose. Le moteur de rendu de l'écran devra l'appliquer à tous les éléments.
+  - Les valeurs (durées, amplitudes) sont à ajuster sur le vrai écran.
+  - Le miroir d'écran passe à 30 images/s pour qu'un clignement de 200 ms soit visible dans le simulateur.
+
+## ADR-029 — Humeurs selon l'état du PC : surveillance et sommeil
+
+- **Statut** : Accepté (2026-12-10, demande de l'utilisateur)
+- **Contexte** : ADR-020 prévoyait que Claudy surveille quand le PC est verrouillé et dorme quand il est en veille. L'utilisateur précise : la surveillance doit être **menaçante** (regard de droite à gauche, sourcils froncés). Et endormi, un appui sur le bouton le réveille un instant : il regarde vite fait et se rendort.
+- **Décision** :
+  - La commande existante `MOOD` (PROTOCOL.md §4.3) porte trois humeurs : `normal`, `watch`, `sleep`. Les animations sont dans le firmware (`watch.h`, `K_PEEK` dans `anims.h`) ; le PC n'envoie que le nom.
+  - **Surveillance** : yeux mi-clos, sourcils froncés, bouche cachée. Le regard balaie d'un côté à l'autre en 1 à 1,5 s, reste 1 à 2,6 s ; un balayage sur cinq est un coup d'œil brusque (280 ms) ; un sur quatre s'arrête au centre, yeux encore plus plissés, pour fixer. Les clignements continuent.
+  - **Sommeil** : même séquence que le sommeil du démarrage ; le retour à `normal` ou `watch` rejoue le réveil.
+  - **Réveil endormi** : un appui pendant le sommeil le réveille doucement (paupières qui s'entrouvrent, clignement lourd), il observe lentement à gauche puis à droite, revient au centre, puis ses paupières retombent, il lutte un instant et se rendort. Environ 11,5 s (la première version, 2,3 s, était trop courte). Il envoie `INPUT ref=0` et ne consomme aucune notification : on ne déclenche pas d'action sans voir ce qu'on valide.
+  - **Un œil ouvert** : endormi, rarement (toutes les 45 à 150 s), il ouvre lentement un seul œil, au hasard, jette un regard de ce côté et le referme, en 5 s. La pose gagne un paramètre `eyeSide` (−1 à 1, ouverture ajoutée à un seul œil ; 0 par défaut).
+  - **Côté PC** : une fenêtre cachée reçoit `WM_WTSSESSION_CHANGE` (verrouillage) et `WM_POWERBROADCAST` (veille, `host/internal/syswatch`). Le cœur en déduit l'humeur : veille > verrouillé > normal, et émet aussi `system.session.locked/unlocked` et `system.power.sleep/wake` aux connecteurs.
+  - Le regard décale désormais le bloc de l'œil jusqu'à 3 pixels de grille (au lieu de 1,5), pour que le balayage se voie sur l'écran.
+- **Conséquences** :
+  - Ce PC utilise la veille S3 : Windows prévient avant de dormir, et le cœur envoie `MOOD sleep` à temps. Sur un PC en veille moderne (S0ix), ce message n'arrive pas toujours : il faudra alors suivre l'extinction de l'écran.
+  - Si le port USB est coupé pendant la veille, la carte redémarre au réveil du PC et rejoue simplement la séquence de démarrage.
+  - Le simulateur a des boutons pour imposer une humeur (tests), via `POST /mood` sur 127.0.0.1, protégé par un en-tête obligatoire.
+
+## ADR-030 — Composition légère (accessoires) et connecteur avions
+
+- **Statut** : Accepté (2026-12-10, demande de l'utilisateur : « une base flex pour faire des compositions tout en restant hyper lite »)
+- **Contexte** : Premier vrai cas d'usage : un avion entre dans une zone, Claudy joue un « aviateur » et affiche l'indicatif ; le bouton ouvre la page de suivi. Il faut pouvoir ajouter des objets au visage (casquette, avion qui passe) sans moteur lourd.
+- **Décision — carte** (`firmware/src/props.h`) :
+  - Un **accessoire** est une liste de formes constantes sur la grille 80×80 : rectangle plein, rectangle « trou » (couleur du fond), trait. Il suit le visage (flottement) ou reste fixe dans l'écran. Quelques octets par forme, en flash.
+  - Une **animation** = clés de pose (comme avant) + **pistes d'accessoires** facultatives (accessoire visible de t0 à t1, déplacé de A à B) + un **costume** facultatif, gardé tant que la notification est affichée.
+  - Ajouter un accessoire ou une animation = ajouter des données ; le moteur ne change pas. Le simulateur reçoit les formes de la carte (`SCR shape`, `SCR props`) : il ne duplique aucune donnée.
+  - Première animation : `pilot` (id 5). Un petit avion traverse le haut de l'écran, Claudy le suit des yeux bouche bée, sourit et met une casquette d'aviateur avec lunettes relevées, qu'il garde tant que l'avion est affiché.
+- **Décision — PC** (`host/cmd/planes-connector`, `connectors/planes/`) :
+  - Données : API publique **adsb.lol** (`GET /v2/point/{lat}/{lon}/{rayon_nm}`, licence ODbL). Sans clé : 500 requêtes par jour et par IP ; le connecteur répartit un budget quotidien (480 requêtes, marge comprise) sur les heures d'activité prévues (`active_hours`, 12 h par défaut) : une interrogation toutes les 90 s par zone. Rien n'est consommé PC verrouillé ou en veille ; le compteur du jour est gardé dans `budget.json` (redémarrages compris) et, budget épuisé, le connecteur attend le lendemain au lieu de se faire refuser (429). `poll_seconds` fixe reste possible pour les tests. Une clé gratuite (`api_key`) permet d'interroger plus souvent.
+  - Zones dans `config.yaml` : centre, rayon en km, altitude maximale, priorité. Le filtrage final (distance réelle, altitude, avions au sol exclus) est fait par le connecteur.
+  - Entrée dans une zone → `notify` (clé = adresse ICAO, animation `pilot`, texte « indicatif | type altitude », action). Sortie → `clear`. Pas de nouvelle alerte pour le même avion pendant 15 min.
+  - Bouton → lien de suivi configurable (`{hex}`, `{flight}`, `{reg}`) ; par défaut la carte adsb.lol de l'avion, Flightradar24 possible par indicatif.
+  - Pause pendant le verrouillage et la veille (ADR-024) : personne ne regarde, on économise le quota.
+  - Option `-fake` : avion fictif toutes les 60 s, sans réseau, pour tester l'animation.
+- **Conséquences** :
+  - Avec 500 requêtes par jour, un avion qui traverse une petite zone en moins de 3 minutes peut être manqué. Pour une zone de quelques km, une clé API est recommandée.
+  - La position des zones est envoyée à adsb.lol à chaque requête (inhérent au service).
+  - Le champ `disabled: true` d'un `plugin.yaml` désactive un connecteur (le connecteur `demo` est désactivé).
+
+## ADR-031 — Les notifications respectent l'humeur
+
+- **Statut** : Accepté (2026-12-10, remarque de l'utilisateur : un Claudy menaçant en écran verrouillé avec la casquette et l'avion, « pas compatible »)
+- **Décision** (firmware, `main.cpp`) :
+  - Chaque humeur a un seuil de priorité : **normal** tout s'affiche ; **surveillance** (PC verrouillé) seulement les alertes, priorité 60 et plus ; **sommeil** seulement les messages système, 90 et plus (ADR-009).
+  - Une note sous le seuil reste dans la file mais **invisible** : ni texte, ni animation, ni costume, et un appui sur le bouton ne la consomme pas. Au retour à l'humeur normale, si elle n'a pas expiré, elle réapparaît et rejoue son animation.
+  - Le **costume** (casquette d'aviateur) n'existe qu'en humeur normale et éveillé. Une alerte en surveillance affiche son texte et son animation, sans costume.
+  - Une note interrompue par une note plus prioritaire n'est plus perdue : elle passe en attente et revient ensuite (ADR-009, file à une note en attente).
+- **Conséquences** : la règle est dans la carte, donc vraie pour tous les connecteurs, sans que chacun ait à la connaître. Le connecteur avions se met en plus en pause pendant le verrouillage (ADR-024), ce qui économise le quota.
+
+
+---
+
+## ADR-032 — Mode chill après un long calme
+
+- **Statut** : Accepté (2026-12-11, demande de l'utilisateur : « un mode chill quand il se passe rien depuis longtemps »)
+- **Décision** (firmware, `main.cpp` et `idle.h`) :
+  - Après **10 minutes** sans rien (aucune note affichée, aucun appui, aucun changement d'humeur), en humeur normale et éveillé, Claudy passe en mode chill. Le délai se change à la compilation (`CHILL_AFTER_MS`).
+  - Pose : paupières mi-closes (ouverture 0,5), regard qui dérive lentement et un peu vers le bas (deux sinus lents de 23 s et 9 s, pas de boucle visible), pas de coups d'œil vifs. Clignements plus lents et plus espacés (4,5 à 12 s), dont un sur trois est un long clignement de contentement (environ 2 s). Flottement un peu plus ample (±1,5 px).
+  - Ni bouche ni sourcils : pas d'apparition brusque d'élément (ADR-019).
+  - Entrée en fondu sur 5 s ; sortie en 0,6 s dès qu'il se passe quelque chose (note, bouton, humeur).
+  - C'est un état de la carte, pas une humeur envoyée par le PC : le PC n'a rien à faire. Pour les tests, `MOOD chill` (bouton « Chill » du simulateur) l'impose tout de suite. Le miroir le signale par le champ `cl` (0 à 1) de `SCR pose`.
+- **Conséquences** : le ping du cœur (toutes les 5 s) ne compte pas comme une activité, sinon le mode chill ne viendrait jamais.
 ---
 
 ## Questions ouvertes
@@ -438,14 +570,15 @@ Les plantages ne transmettent qu'une **catégorie**, jamais le nom de l'applicat
 | Question | Lié à |
 |---|---|
 | Vitesse réelle du SPI avec l'écran | ARCHITECTURE.md §3.5 |
-| Taille de la partition réservée aux packs | ARCHITECTURE.md §3.5, PACK_FORMAT.md §12 |
+| Brochage complet écran + bouton sur la Super Mini (proposition dans [hardware/DISPLAY.md](hardware/DISPLAY.md) §5) | ADR-023, écran ST7789V |
+| Exposition du port webhook Grafana (local ou réseau, jeton) | ADR-026 |
 | Comportement exact des hooks dans l'onglet Code | ADR-010 |
 | Bibliothèques série et icône de barre des tâches pour Go | ADR-006 |
 | Valeur de quantification finale (1/127 ou 1/100) | PACK_FORMAT.md §12 |
 | Durée de l'inactivité avant `system.idle.long` | ARCHITECTURE.md §11 |
 | Broche du bouton sur la Super Mini | ADR-023 |
 | Lisibilité de la police 4×6 agrandie ×3 sur l'écran 1,54 pouce | ADR-022 |
-| Format exact du lien Flightradar24 (par indicatif ou par immatriculation) | ADR-024 |
+| Lien de suivi préféré (adsb.lol par défaut, Flightradar24 par indicatif possible) et clé API adsb.lol | ADR-030 |
 | Disponibilité réelle du compteur de bridage CPU (« % Performance Limit ») sur le PC | ADR-025 |
 | Réglage des percentiles et planchers après quelques semaines d'usage | ADR-025 |
 
@@ -458,10 +591,39 @@ Superclaude/
   docs/            spécifications et journal des décisions (ce dossier)
   firmware/        ESP32-C3, PlatformIO (src/main.cpp, platformio.ini)
   host/            cœur Windows en Go (à créer)
-  tools/cfc/       compilateur de packs (à créer)
-  schema/          events.yaml, source unique des identifiants (à créer)
-  packs/           packs de démonstration, en YAML source (à créer)
+  tools/preview/   aperçu HTML du visage
+  schema/          registry.yaml : événements et animations, source unique des identifiants (à créer)
+  config/          réglages du cœur : priorités par source, animations par événement (à créer)
   connectors/      connecteurs, un dossier par intégration (à créer)
 ```
 
 Règle : **un changement de format ou de protocole commence par une ADR et une mise à jour de la spécification, avant le code.**
+
+---
+
+## ADR-033 — Connecteur incognito : déguisement pendant la navigation privée
+
+- **Statut** : Accepté (2026-12-11, demande de l'utilisateur : « un visage lunettes, chapeau et moustache quand on ouvre une navigation privée »)
+- **Décision** :
+  - **Connecteur** `connectors/incognito` (source `host/cmd/incognito-connector`), séparé du cœur comme les avions. Toutes les 2 s, il examine les fenêtres visibles des navigateurs :
+    - Edge et Firefox : marque dans la fin du titre (« [InPrivate] », « Navigation privée », « Private Browsing ») ;
+    - Chrome (et Brave) : aucune marque dans le titre, ni dans l'identité de la fenêtre (vérifié) ; le connecteur cherche le bouton « Navigation privée » / « Incognito » de la barre d'outils via UI Automation (Windows PowerShell, environ 0,6 s), **une seule fois par nouvelle fenêtre**, résultat gardé en cache.
+  - **Un clin d'œil, pas un affichage** (précision de l'utilisateur) : à l'ouverture de la première fenêtre privée, une note `incognito` **sans texte**, de **20 s** (`-seconds` pour changer), priorité 20, non actionnable. Pas de renouvellement : le déguisement s'en va au bout de 20 s même si la fenêtre reste ouverte, et ne revient qu'après la fermeture de toutes les fenêtres privées. Fermée avant la fin : `clear`.
+  - Un avion affiché (priorité 30) passe devant ; si le clin d'œil expire pendant ce temps, il est perdu, ce qui convient à un clin d'œil.
+  - Une note sans texte n'affiche ni texte ni bandeau : seulement l'animation et le costume.
+  - **Firmware** : accessoire `PROP_DISGUISE` (chapeau mou, lunettes rondes autour des yeux, moustache en guidon) et animation `ANIM_INCOGNITO` = 6 : le déguisement tombe d'en haut sur le visage, Claudy plisse les yeux et regarde à gauche puis à droite, puis garde le costume tant que la note est affichée. Yeux seulement : la moustache tient lieu de bouche.
+  - **Confidentialité** : les titres des fenêtres (donc les pages visitées) ne sont ni gardés au-delà de la vérification, ni journalisés, ni envoyés ; rien ne sort du PC. Le journal indique seulement le nombre de fenêtres par navigateur.
+
+---
+
+## ADR-034 — Animations hybrides : intégrées au firmware + fournies par les plugins
+
+- **Statut** : Accepté comme **direction** (2026-12-11, décision de l'utilisateur), **pas encore conçu ni codé**. Complète l'ADR-027 sans l'annuler.
+- **Contexte** : Aujourd'hui toute animation est dans le firmware (ADR-004, ADR-027) ; un plugin la demande par son nom (`pilot`, `incognito`). Un plugin qui veut un visuel nouveau impose donc de modifier le firmware, de reflasher la carte et d'ajouter le nom dans le cœur. Avis de l'utilisateur : l'autonomie de la carte est « hyper importante », mais « on ne peut pas créer des plugins inédits si on doit tout avoir pré-fait ».
+- **Décision (direction)** : un **mode hybride** pour les futurs plugins.
+  - **Intégré, toujours** : tout ce qui fait vivre Claudy sans PC reste dans le firmware : démarrage, vie au repos, humeurs, chill, sommeil, réactions de base, et les animations des plugins de base (avions, incognito). La carte reste pleinement autonome (voir l'humeur « seul » dans [IDEAS.md](IDEAS.md)).
+  - **Fourni par le plugin** : un plugin peut apporter ses propres animations et accessoires, décrits en données (clés de pose, pistes et formes d'accessoires, avec la structure de PACK_FORMAT.md §4 et §5 déjà utilisée par le firmware). Le cœur les transmet à la carte, qui les garde en mémoire vive et les joue localement comme les siennes (fluidité indépendante du câble).
+  - **Repli** : si la carte n'a pas l'animation (pas encore reçue, mémoire pleine, ancienne carte), la note s'affiche quand même, texte seul, comme aujourd'hui pour une animation inconnue.
+- **À concevoir au moment de le coder** : format du fichier d'animation d'un plugin et son validateur ; commande de protocole pour transmettre une définition (taille, CRC, réponse) ; identifiants dynamiques par plugin (pas de collision avec les animations intégrées) ; budget mémoire réservé sur la carte ; renvoi après reconnexion ou redémarrage de la carte ; limites (nombre de clés, de formes, durée) pour qu'un plugin ne puisse pas bloquer la carte.
+- **Conséquences** : un plugin inédit s'installe sans reflasher la carte. Le firmware ne grossit qu'avec les animations de base. Le moteur d'animation actuel (clés + accessoires en données) est déjà compatible : seule la provenance des données change.
+

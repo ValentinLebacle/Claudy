@@ -1,0 +1,32 @@
+# Connecteur avions : zones surveillées (ADR-024, ADR-030).
+# Remplacez les coordonnées d'exemple par les vôtres (clic droit sur Google Maps → coordonnées).
+
+# Rythme d'interrogation. adsb.lol accepte 500 requêtes par jour sans clé.
+# En automatique (poll_seconds: 0), le budget du jour est réparti sur active_hours :
+# 480 requêtes sur 12 h = une toutes les 90 s par zone. Rien n'est consommé quand le
+# PC est verrouillé ou en veille, et le compteur du jour (budget.json) survit aux
+# redémarrages. Budget épuisé : pause jusqu'au lendemain.
+poll_seconds: 0       # 0 = automatique ; un nombre = intervalle fixe en secondes
+active_hours: 12      # heures d'utilisation du PC par jour
+daily_budget: 0       # 0 = 480 sans clé, 950 avec clé
+# Clé adsb.lol facultative (en-tête x-api-key) : 1 000 à 7 200 requêtes par jour.
+api_key: ""
+
+# Lien ouvert par le bouton. Variables : {hex}, {flight}, {reg}.
+# Exemple Flightradar24 : https://www.flightradar24.com/{flight}
+link: "https://adsb.lol/?icao={hex}"
+
+units: m              # altitude affichée : m ou ft
+ttl_seconds: 40      # durée d'affichage maximale d'un avion
+cooldown_minutes: 15  # pas de nouvelle alerte pour le même avion pendant ce délai
+include_ground: false # ignorer les avions au sol
+
+zones:
+  # Centre : zone industrielle Nominoë (La Teillais), Pacé (35), d'après OpenStreetMap.
+  # Le centre-bourg de Pacé est à 0,5 km : le cercle de 5 km couvre les deux.
+  - name: pace
+    lat: 48.1432
+    lon: -1.7764
+    radius_km: 30       # TEST (5 km en usage normal)
+    max_alt_ft: 0       # 0 = toutes les altitudes (les avions au sol restent ignorés)
+    priority: 30        # 30 normal, 60 alerte (ADR-009)

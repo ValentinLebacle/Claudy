@@ -158,7 +158,7 @@ google.calendar.soon
 system.idle.long
 ```
 
-Le registre complet vit dans `schema/events.yaml`. Il est la **seule** source de vérité. Un script de génération produit à partir de ce fichier les constantes pour le cœur et les identifiants numériques envoyés à l'ESP32. Un événement absent du registre est rejeté.
+Le registre complet vit dans `schema/registry.yaml`. Il est la **seule** source de vérité. Un script de génération produit à partir de ce fichier les constantes pour le cœur et les identifiants numériques envoyés à l'ESP32. Un événement absent du registre est rejeté.
 
 Structure d'un événement (ligne JSON, voir §5) :
 
@@ -221,7 +221,11 @@ Le cœur n'autorise que les événements déclarés. Les `permissions` sont affi
 - Cœur → connecteur : `{"type":"hello","api":1}` au démarrage, puis `{"type":"stop"}` à l'arrêt.
 - Connecteur → cœur : `{"type":"hello","id":"claude","version":"0.1.0"}` puis `{"type":"event", ...}`.
 - Cœur → connecteur (ADR-024) : les événements déclarés dans `listens`, au même format, par exemple `{"type":"event","name":"device.button.press","ts":1733760000000,"data":{}}`.
-- Connecteur → cœur (ADR-022) : `{"type":"say","text":"AFR1234|A320","ttl":20,"priority":60}`. Le cœur le relaie en `SAY` sans l'interpréter.
+- Connecteur → cœur (ADR-026) : notification et retrait.
+  - `{"type":"notify","key":"AFR1234","anim":"plane","text":"AFR1234|A320","ttl":20,"priority":60,"action":true}`
+  - `{"type":"clear","key":"AFR1234"}`
+  - Le cœur attribue une référence, applique la priorité configurée pour cette source si elle existe, et envoie `NOTE` ou `CLEAR` à la carte. `key` est choisie par le connecteur et n'est jamais envoyée à la carte.
+- Cœur → connecteur (ADR-026) : `{"type":"action","key":"AFR1234"}` quand le bouton est pressé pendant que cette notification est affichée. Seul le connecteur qui l'a créée la reçoit. Il décide de l'action, par exemple ouvrir un lien `https` dans le navigateur par défaut.
 
 Un connecteur qui ne répond pas à `hello` est arrêté et signalé. Un connecteur qui plante est redémarré au plus 3 fois par heure, puis désactivé avec un message.
 
@@ -253,7 +257,7 @@ Ce sont les règles qui maintiennent le projet dans le temps.
 ### 7.1 Ajouter une intégration
 
 1. Créer le dossier du connecteur avec son `plugin.yaml`.
-2. Déclarer ses événements dans `schema/events.yaml`.
+2. Déclarer ses événements dans `schema/registry.yaml`.
 3. Écrire l'exécutable du connecteur (protocole §5.2).
 4. Ajouter un pack d'animations ou des règles si nécessaire.
 
@@ -274,7 +278,7 @@ C'est une évolution du format : elle exige une nouvelle version du format de pa
 | Protocole USB | `proto` dans `HELLO` | Majeure = incompatible. Le cœur refuse un firmware qui ne parle pas sa version. |
 | Format de pack | `format` dans `pack.yaml` | Le firmware refuse un pack d'un format qu'il ne lit pas. |
 | API connecteur | `api` dans `plugin.yaml` et `hello` | Même règle. |
-| Registre d'événements | Généré depuis `schema/events.yaml` | Ajouter un événement est compatible. Renommer ou supprimer ne l'est pas. |
+| Registre d'événements | Généré depuis `schema/registry.yaml` | Ajouter un événement est compatible. Renommer ou supprimer ne l'est pas. |
 
 Règle : **on n'ajoute jamais un champ obligatoire à une version existante.** Un champ nouveau est optionnel avec une valeur par défaut.
 

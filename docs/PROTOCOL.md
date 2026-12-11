@@ -11,7 +11,7 @@ Un protocole **texte**, une commande par ligne, avec une somme de contrôle. Cho
 - volume faible (les événements sont rares) : le texte ne coûte rien en pratique ;
 - simple à implémenter des deux côtés, sans bibliothèque lourde.
 
-Le format binaire n'est envisagé que pour le transfert de pack, et seulement si le texte se révèle trop lent (voir §6).
+Pas de format binaire en V1 : le transfert de pack est reporté (ADR-027), toutes les animations sont dans le firmware.
 
 ## 2. Format d'une ligne
 
@@ -28,7 +28,7 @@ Le format binaire n'est envisagé que pour le transfert de pack, et seulement si
 Exemple :
 
 ```
-EVT 12 2*A3
+CLEAR ref=42*B7
 ```
 
 ## 3. Réponses
@@ -57,23 +57,45 @@ HELLO proto=1
 Réponse de l'ESP32 :
 
 ```
-HELLO fw=0.1.0 proto=1 pack=<id-pack-actif> state=<ETAT>
+HELLO fw=0.1.0 proto=1 pack=<version-des-animations> state=<ETAT>
 ```
+
+En V1, `pack` désigne la version du jeu d'animations intégré au firmware (ADR-027).
 
 Si `proto` ne correspond pas, l'ESP32 répond `ERR PROTO <version-attendue>` et n'accepte aucune autre commande. Le PC affiche alors un message clair et ne ré-essaie pas en boucle.
 
-### 4.2 Événements
+### 4.2 Notification (ADR-026)
+
+Une notification est **une seule unité** : animation facultative, texte facultatif, priorité, durée, et un indicateur « action disponible ». Elle remplace les anciennes commandes `EVT` et `SAY`, jamais implémentées.
 
 ```
-EVT <id> [arg]
+NOTE ref=<n> prio=<p> ttl=<s> anim=<id> act=<0|1> text=<texte>
 ```
 
-- `<id>` : identifiant numérique de l'événement, généré depuis `schema/events.yaml`.
-- `[arg]` : entier optionnel de 0 à 255, par exemple un niveau d'urgence. Facultatif.
+| Argument | Valeur | Rôle |
+|---|---|---|
+| `ref` | 1 à 65535 | Référence attribuée par le cœur. Renvoyée par la carte lors d'un appui sur le bouton. |
+| `prio` | 0 à 99 | Priorité, échelle d'ARCHITECTURE.md §3.3 (ADR-009). |
+| `ttl` | 1 à 600 secondes | Durée d'affichage. Au-delà, la notification disparaît. |
+| `anim` | identifiant, ou `0` | Animation à jouer, identifiant généré depuis `schema/registry.yaml`. `0` = pas d'animation. |
+| `act` | `0` ou `1` | `1` : un appui sur le bouton a un effet. La carte affiche alors un petit indicateur. |
+| `text` | **toujours en dernier**, le reste de la ligne | ASCII imprimable (32 à 126), 40 caractères au plus, `\|` pour un retour à la ligne (2 lignes au plus). Vide = pas de texte : ni texte ni trait de séparation, seulement l'animation et son costume (ADR-033), sauf si la note est actionnable (le triangle « appuyez » reste). |
 
-L'ESP32 applique les règles de priorité décrites dans ARCHITECTURE.md §3.3. Il répond `OK EVT` ou `ERR UNKNOWN_EVENT <id>`.
+- La notification entière suit les règles de priorité et la file à un élément (ADR-009) : l'animation et le texte sont toujours affichés ensemble.
+- Réponse : `OK NOTE`, ou `ERR UNKNOWN_ANIM <id>`, `ERR TEXT_TOO_LONG`, `ERR BAD_FORMAT`.
+- Une animation inconnue n'empêche pas l'affichage du texte : la carte répond l'erreur et affiche quand même le texte.
 
-Les identifiants numériques sont attribués dans l'ordre de `schema/events.yaml`. Ils ne doivent jamais être réutilisés après suppression : un identifiant retiré reste réservé.
+Exemple : `NOTE ref=42 prio=60 ttl=20 anim=7 act=1 text=AFR1234|A320*…`
+
+#### Retrait d'une notification : `CLEAR`
+
+```
+CLEAR ref=<n>
+```
+
+Retire la notification si elle est affichée ou en attente. Réponse : toujours `OK CLEAR`, même si la référence est inconnue ou déjà expirée (commande idempotente).
+
+Usage : l'avion sort de la zone, l'alerte Grafana passe à `resolved`.
 
 ### 4.3 Changement d'humeur
 
@@ -81,7 +103,20 @@ Les identifiants numériques sont attribués dans l'ordre de `schema/events.yaml
 MOOD <nom>
 ```
 
-Change l'humeur de base (couche `base`). Les noms d'humeur sont définis par le pack actif. Réponse : `OK MOOD` ou `ERR UNKNOWN_MOOD <nom>`.
+Change l'humeur de base (couche `base`). Les noms d'humeur sont ceux du firmware, listés dans `schema/registry.yaml` (ADR-027). Réponse : `OK MOOD` ou `ERR UNKNOWN_MOOD <nom>`.
+
+Humeurs de la V1 (ADR-029), envoyées par le cœur selon l'état du PC :
+
+| Humeur | État du PC | Visage |
+|---|---|---|
+| `normal` | Session ouverte | Vie au repos (ADR-028) |
+| `watch` | Session verrouillée | Sourcils froncés, yeux plissés, regard qui balaie de droite à gauche |
+| `sleep` | Mise en veille | Séquence de sommeil ; `normal` ou `watch` le réveille avec la séquence de démarrage |
+| `chill` | Tests (bouton « Chill » du simulateur) | Humeur normale en mode chill tout de suite, sans attendre les 10 min (ADR-032). Un appui ou une autre humeur l'en sort ; une note l'interrompt le temps de son affichage |
+
+- Le changement se fait en fondu (600 ms). Le cœur renvoie l'humeur après chaque reconnexion.
+- Les notes respectent l'humeur (ADR-031) : en `watch`, seules les priorités 60 et plus s'affichent ; en `sleep`, 90 et plus. Les autres restent en file, invisibles, et réapparaissent au retour à `normal` si elles n'ont pas expiré. `NOTE` répond `OK NOTE` dans tous les cas.
+- Endormi, un appui sur le bouton le réveille doucement : il observe à gauche et à droite, puis se rendort (environ 11,5 s). La carte envoie `INPUT btn=1 ref=0` sans consommer de notification. Endormi, une note n'ouvre pas les yeux : seul son texte apparaît.
 
 ### 4.4 Battement de cœur
 
@@ -91,7 +126,9 @@ Si l'ESP32 ne reçoit aucun `PING` pendant **15 secondes**, il passe en état DI
 
 Le PC n'envoie pas de `PING` plus souvent que nécessaire : c'est la seule activité régulière du lien.
 
-### 4.5 Téléversement de pack
+### 4.5 Téléversement de pack — reporté après la V1 (ADR-027)
+
+En V1, les animations sont intégrées au firmware : cette commande n'est pas implémentée, et la carte répond `ERR UNKNOWN_CMD`. La description ci-dessous est conservée pour une version ultérieure.
 
 Un pack est transféré en trois temps. Le transfert est **atomique** : le nouveau pack n'est activé qu'après vérification complète.
 
@@ -115,33 +152,44 @@ STATUS
 
 Réponse : `STATUS fw=… proto=1 pack=… state=… uptime=<secondes>`. Utile pour le diagnostic.
 
-### 4.7 Texte affiché (ADR-022)
+### 4.7 Texte affiché — fusionné dans `NOTE` (ADR-026)
 
-```
-SAY <ttl-s> <prio> <texte>
-```
-
-- `<ttl-s>` : durée d'affichage en secondes, de 1 à 60.
-- `<prio>` : priorité, sur l'échelle de ARCHITECTURE.md §3.3. Un texte de priorité inférieure ou égale à celui affiché attend dans la file à un élément.
-- `<texte>` : tout le reste de la ligne. ASCII imprimable (32 à 126), **40 caractères au plus**. `|` force un retour à la ligne, 2 lignes au plus.
-- Réponse : `OK SAY`, `ERR TEXT_TOO_LONG` ou `ERR BAD_FORMAT`.
-
-Exemple : `SAY 20 60 AFR1234|A320 F-GKXA*…`
-
-Le texte s'affiche dans un bandeau en bas de l'écran et ne bloque jamais l'animation du visage. Un firmware sans cette commande répond `ERR UNKNOWN_CMD` : le PC continue sans texte.
+La commande `SAY` n'existe plus : le texte est l'argument `text` de `NOTE` (§4.2). Le rendu ne change pas : un bandeau en bas de l'écran, qui ne bloque jamais l'animation du visage.
 
 ### 4.8 Entrées physiques (ADR-023)
 
 Envoyé par l'ESP32 de sa propre initiative :
 
 ```
-INPUT btn=<n>
+INPUT btn=<n> ref=<r>
 ```
 
 - `btn` : numéro du bouton, à partir de 1. La V1 n'a qu'un bouton : `btn=1`.
+- `ref` : référence de la notification **affichée** avec `act=1` au moment de l'appui (ADR-026), ou `0` s'il n'y en a pas.
 - Un appui (après anti-rebond) produit une ligne. Un type d'appui (long, double) pourra être ajouté plus tard en argument optionnel.
+- Après un appui avec `ref` non nulle, la carte retire la notification (elle est considérée comme lue).
 
-Le PC ne répond pas. Le cœur le traduit en événement `device.button.press`. Un PC qui ne connaît pas `INPUT` ignore la ligne.
+Le PC ne répond pas. Avec une référence connue, le cœur transmet l'action au seul connecteur qui a créé la notification. Avec `ref=0`, il émet l'événement générique `device.button.press`. Un PC qui ne connaît pas `INPUT` ignore la ligne.
+
+### 4.9 Miroir d'écran (build `c3-sim` uniquement)
+
+Le firmware compilé avec `SCREEN_MIRROR` (environnement PlatformIO `c3-sim`) décrit ce qu'afficherait l'écran, pour le simulateur PC :
+
+```
+SCR pose st=<SLEEP|WAKE|IDLE> md=<normal|watch|sleep> rx=<0|1> ft=<masque> eo=<f> px=<f> py=<f> bt=<f> mc=<f> mo=<f> oy=<f> es=<f>
+SCR note ref=<n> prio=<p> act=<0|1> anim=<id> text=<texte>
+SCR note ref=0
+SCR props <id>@<x>,<y> ...
+SCR shape <id> face=<0|1> <type>,<x>,<y>,<l>,<h> ...
+```
+
+- `props` : accessoires visibles (ADR-030), au rythme des poses, et une fois vide quand ils disparaissent. `x`, `y` : décalage en pixels de la grille 80×80.
+- `shape` : description d'un accessoire, envoyée à sa première apparition puis toutes les 5 s. `face=1` : il suit le flottement du visage. Types : 1 rectangle plein, 2 rectangle de la couleur du fond, 3 trait de (x, y) à (x + l, y + h).
+
+- `pose` : 30 fois par seconde. `md` : humeur (§4.3). `rx=1` quand une réaction est en cours. `ft` : éléments à dessiner, choisis par la carte (1 yeux, 2 sourcils, 4 bouche ; ADR-019). `es` est l'asymétrie des yeux (ouverture ajoutée à un seul œil, >0 droit, <0 gauche ; ADR-029). `oy` est le flottement vertical de tout le visage, en pixels de la grille 80×80 (ADR-028). `cl` est le niveau du mode chill, de 0 à 1 (ADR-032). Les autres champs sont la pose (eyeOpen, pupilX, pupilY, browTilt, mouthCurve, mouthOpen), clignements et coups d'œil compris.
+- `note` : à chaque changement, et une fois par seconde. `ref=0` : aucune note affichée.
+- Le PC ne répond pas. Le cœur les transmet à la page `http://127.0.0.1:8765/` (option `-sim`) et ne les traite pas autrement.
+- Ces lignes n'existent pas dans le build normal : c'est un outil de développement, en attendant l'écran (environ 2,7 Ko/s).
 
 ## 5. Ordre des opérations côté PC
 
@@ -156,11 +204,8 @@ Le PC ne répond pas. Le cœur le traduit en événement `device.button.press`. 
 | Élément | Valeur | Raison |
 |---|---|---|
 | Ligne maximale | 128 octets | Tampon réception de 512 octets, marge confortable |
-| Bloc de pack | 48 octets, 64 caractères encodés | Un bloc tient en une ligne, réception sans tampon intermédiaire complexe |
-| Pack de 256 Ko | ~5 500 lignes `DATA` | À mesurer ; le transfert doit rester sous une minute |
+| `NOTE` la plus longue | ~95 octets avec 40 caractères de texte | Tient dans la limite de 128 octets |
 | Fréquence `PING` | 5 s | Suffisant pour détecter une perte en 15 s |
-
-Si le transfert de pack est trop lent en pratique, le passage au binaire est prévu comme **protocole 2**, sans changer le reste.
 
 ## 7. Codes d'erreur
 
@@ -170,13 +215,11 @@ Si le transfert de pack est trop lent en pratique, le passage au binaire est pr�
 | `BAD_CRC` | La somme de contrôle ne correspond pas. La ligne est ignorée. |
 | `BAD_FORMAT` | Ligne mal formée ou trop longue. |
 | `UNKNOWN_CMD` | Commande inconnue. |
-| `UNKNOWN_EVENT <id>` | Identifiant d'événement absent du firmware. |
-| `UNKNOWN_MOOD <nom>` | Humeur absente du pack actif. |
-| `PACK_TOO_LARGE` | Le pack dépasse la place disponible. |
-| `PACK_SEQ <attendu>` | Bloc reçu hors ordre. |
-| `PACK_CRC` | Pack corrompu. L'ancien pack reste actif. |
+| `UNKNOWN_ANIM <id>` | Animation absente du firmware. Le texte de la `NOTE` est quand même affiché. |
+| `UNKNOWN_MOOD <nom>` | Humeur absente du firmware. |
 | `BUSY` | Une opération longue est en cours. |
-| `TEXT_TOO_LONG` | Texte de `SAY` au-delà de 40 caractères ou de 2 lignes. |
+| `TEXT_TOO_LONG` | Texte de `NOTE` au-delà de 40 caractères ou de 2 lignes. |
+| `PACK_TOO_LARGE`, `PACK_SEQ`, `PACK_CRC` | Réservés pour le téléversement de pack, reporté (ADR-027). |
 
 Règle : **une erreur n'arrête jamais l'animation.** Le visage continue de vivre quoi qu'il arrive sur le lien.
 
@@ -194,10 +237,13 @@ PC  → HELLO proto=1*1B
 ESP → HELLO fw=0.1.0 proto=1 pack=claude-default state=IDLE*…
 PC  → PING*…
 ESP → STATUS pong state=IDLE*…
-PC  → EVT 12 2*A3
-ESP → OK EVT*…
-PC  → EVT 99 0*…
-ESP → ERR UNKNOWN_EVENT 99*…
+PC  → NOTE ref=42 prio=60 ttl=20 anim=7 act=1 text=AFR1234|A320*…
+ESP → OK NOTE*…
+          (l'utilisateur appuie sur le bouton de Claudy)
+ESP → INPUT btn=1 ref=42*…
+          (le cœur transmet l'action au connecteur « avions », qui ouvre la page de suivi)
+PC  → CLEAR ref=42*…
+ESP → OK CLEAR*…
 ```
 
 Les sommes `*…` sont à calculer par l'implémentation : les valeurs ci-dessus sont illustratives.

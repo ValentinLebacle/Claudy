@@ -1,0 +1,10 @@
+# Connecteur de démonstration (ADR-026) : notification actionnable + ouverture d'un lien au bouton.
+# Construire l'exécutable : depuis host/, `go build -o ../connectors/demo/demo.exe ./cmd/demo-connector`
+id: demo
+version: 0.1.0
+api: 1
+command: ["./demo.exe", "-url", "https://example.com"]
+events: []
+listens: [device.button.press]
+permissions: []
+disabled: true  # connecteur de test : mettre false pour le relancer

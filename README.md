@@ -1,0 +1,147 @@
+<p align="center">
+  <img src="docs/images/hero.gif" width="240" alt="Claudy au repos : il cligne des yeux et jette un coup d'œil">
+</p>
+
+<h1 align="center">Claudy</h1>
+
+<p align="center">
+  Un petit compagnon de bureau : un visage animé sur un écran de 1,54 pouce,<br>
+  branché en USB à un PC Windows, qui réagit à ce qui se passe autour de vous.
+</p>
+
+<p align="center"><b>Version 1 — prototype</b> · firmware 0.0.6 · protocole 1</p>
+
+---
+
+## Ce qu'il fait
+
+Claudy vit tout seul : il cligne des yeux, regarde autour de lui et flotte doucement.
+Le PC ne lui envoie que des ordres courts (« joue l'animation avion », « affiche ce
+texte ») ; **toutes les animations sont calculées par la carte**, à 30 images par seconde.
+Un bouton unique permet d'agir sur ce qu'il affiche, par exemple ouvrir la page de suivi
+d'un avion.
+
+<p align="center">
+  <img src="docs/images/pilot.gif" width="240" alt="Un avion traverse l'écran, Claudy le suit des yeux puis met sa casquette de commandant">
+</p>
+
+<p align="center"><i>Un avion entre dans la zone surveillée : il traverse l'écran, Claudy le suit
+des yeux, met sa casquette et affiche l'indicatif. Un appui ouvre le suivi du vol.</i></p>
+
+## Ses humeurs
+
+| | | |
+|:---:|:---:|:---:|
+| <img src="docs/images/idle.png" width="160"><br>**Au repos**<br>clignements, coups d'œil, léger flottement | <img src="docs/images/glance.png" width="160"><br>**Curieux**<br>un coup d'œil de temps en temps | <img src="docs/images/joy.png" width="160"><br>**Content**<br>réaction à un événement |
+| <img src="docs/images/watch.png" width="160"><br>**Surveillance**<br>PC verrouillé : sourcils froncés, il scrute de droite à gauche | <img src="docs/images/sleep.png" width="160"><br>**Sommeil**<br>PC en veille ; un appui le réveille un instant | <img src="docs/images/chill.png" width="160"><br>**Chill**<br>après 10 min sans rien : paupières lourdes, regard qui dérive |
+
+## Ses plugins
+
+| | | |
+|:---:|:---:|:---:|
+| <img src="docs/images/plane.png" width="160"><br>**Avions** : un avion passe… | <img src="docs/images/pilot.png" width="160"><br>…casquette et indicatif ; le bouton ouvre le suivi | <img src="docs/images/incognito.png" width="160"><br>**Incognito** : clin d'œil de 20 s à l'ouverture d'une navigation privée |
+
+- **Avions** (`connectors/planes`) : surveille une zone géographique avec les données
+  publiques [adsb.lol](https://adsb.lol). Toutes altitudes, avions au sol ignorés.
+  Budget de requêtes réparti sur les heures d'utilisation, pause quand le PC est
+  verrouillé ou en veille.
+- **Incognito** (`connectors/incognito`) : détecte une fenêtre de navigation privée
+  (Chrome, Edge, Firefox). Rien ne sort du PC, les titres des pages ne sont ni gardés
+  ni journalisés.
+
+Les plugins sont des programmes séparés, ajoutés en déposant un dossier dans
+`connectors/`. Ils parlent au cœur en JSON, une ligne par message.
+
+## Matériel
+
+| Élément | Modèle |
+|---|---|
+| Carte | ESP32-C3 Super Mini (160 MHz, 4 Mo de flash, ~320 Ko de RAM) |
+| Écran | LCD TFT IPS 1,54", 240 × 240, contrôleur ST7789V, SPI ([fiche](docs/hardware/DISPLAY.md)) |
+| Bouton | bouton BOOT de la carte (GPIO 9) en attendant un bouton dédié |
+| Liaison | USB-C : alimentation et port série vers le PC |
+
+> **État V1** : l'écran n'est pas encore câblé. En attendant, la carte envoie l'image
+> qu'elle calcule au **simulateur d'écran** du PC, qui la redessine à l'identique.
+> Le firmware occupe ~23 % de la flash et ~5 % de la RAM.
+
+## Architecture
+
+```
+ PC Windows                                              ESP32-C3
+┌──────────────────────────────────────────┐            ┌──────────────────────┐
+│ plugins (un processus chacun)            │            │ vie au repos, humeurs│
+│  avions · incognito · …                  │            │ animations, costumes │
+│        │ JSON (stdin/stdout)             │   USB      │ file de notes        │
+│        ▼                                 │  série     │ bouton               │
+│ cœur claudy.exe ─ routeur, humeurs du PC ├───────────►│ écran 240×240        │
+│        │                                 │ texte+CRC  └──────────────────────┘
+│        └─► simulateur http://127.0.0.1:8765/
+└──────────────────────────────────────────┘
+```
+
+- **La carte est autonome** : sans PC, Claudy continue de vivre (repos, chill, bouton).
+- **Le PC n'envoie que des ordres** : `NOTE`, `CLEAR`, `MOOD`… (voir [PROTOCOL.md](docs/PROTOCOL.md)).
+- **L'état du PC** (verrouillage, veille) est détecté par le cœur et devient une humeur.
+
+## Démarrer
+
+Prérequis : [PlatformIO](https://platformio.org) pour le firmware, [Go](https://go.dev) 1.27 pour le PC.
+
+**1. Firmware**, carte branchée en USB :
+
+```powershell
+cd firmware
+pio run -e c3-sim -t upload
+```
+
+`c3-sim` envoie aussi l'image au simulateur ; `c3` est la version sans miroir.
+Fermer l'app Claudy avant de téléverser : elle occupe le port série.
+
+**2. Cœur et plugins** :
+
+```powershell
+cd host
+go build -o bin/claudy.exe ./cmd/claudy
+go build -o ../connectors/planes/planes.exe ./cmd/planes-connector
+go build -o ../connectors/incognito/incognito.exe ./cmd/incognito-connector
+```
+
+**3. Lancer**, depuis la racine du dépôt :
+
+```powershell
+.\host\bin\claudy.exe -connectors connectors
+```
+
+La carte est trouvée automatiquement. Le simulateur s'ouvre sur
+<http://127.0.0.1:8765/> ; ses boutons imposent une humeur pour tester
+(normal, verrouillé, en veille, chill).
+
+**4. Régler la zone des avions** dans [`connectors/planes/config.yaml`](connectors/planes/config.yaml) :
+centre (`lat`, `lon`), rayon (`radius_km`), heures d'utilisation par jour (`active_hours`).
+
+## Documentation
+
+| Document | Contenu |
+|---|---|
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | principes et découpage du système |
+| [PROTOCOL.md](docs/PROTOCOL.md) | protocole série PC ↔ carte |
+| [DECISIONS.md](docs/DECISIONS.md) | toutes les décisions (ADR), avec leur raison |
+| [PACK_FORMAT.md](docs/PACK_FORMAT.md) | structure des animations (poses, clés, couches) |
+| [hardware/DISPLAY.md](docs/hardware/DISPLAY.md) | écran : caractéristiques, brochage, câblage proposé |
+| [IDEAS.md](docs/IDEAS.md) | idées pas encore codées |
+
+## Et ensuite
+
+- Câbler et piloter le vrai écran ST7789.
+- Plugins : Grafana (alerte critique), rendez-vous Teams / calendrier, mode « Gen Z ».
+- Animations fournies par les plugins, en plus de celles du firmware (ADR-034).
+- Mode « sortie d'usine » avec un premier réveil spécial, humeur « seul » quand le PC
+  ne répond plus.
+
+Détails dans [IDEAS.md](docs/IDEAS.md).
+
+---
+
+<sub>Les images de ce README sont générées depuis les poses et accessoires du firmware :
+`python tools/preview/render_readme.py`.</sub>

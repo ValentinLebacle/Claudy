@@ -1,7 +1,7 @@
 # Claude Companion — Format des packs
 
 Format : **1**
-Statut : spécification de départ.
+Statut : **format de fichier reporté après la V1 (ADR-027).** En V1, les animations sont des tables C++ dans le firmware. Les sections §4 (poses), §5 (animations, couches, clés) et §6 (humeurs) restent la référence de leur **structure**. Les sections sur le dossier source, le binaire `.cface` et `cfc` ne s'appliquent pas à la V1.
 
 Un pack décrit l'apparence et le comportement du compagnon. Il existe sous deux formes :
 

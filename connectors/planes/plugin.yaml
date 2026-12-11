@@ -1,0 +1,11 @@
+# Connecteur avions (ADR-024, ADR-030) : un avion entre dans une zone → animation
+# d'aviateur + indicatif ; bouton → page de suivi de l'avion.
+# Construire : depuis host/, `go build -o ../connectors/planes/planes.exe ./cmd/planes-connector`
+# Réglages : config.yaml. Test sans trafic réel : ajouter "-fake" à command.
+id: planes
+version: 0.1.0
+api: 1
+command: ["./planes.exe"]
+events: []
+listens: [system.session.locked, system.session.unlocked, system.power.sleep, system.power.wake]
+permissions: [network]

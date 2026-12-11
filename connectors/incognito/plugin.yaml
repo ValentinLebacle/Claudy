@@ -1,0 +1,13 @@
+# Connecteur incognito (ADR-033) : une fenêtre de navigation privée est ouverte →
+# Claudy se déguise (chapeau, lunettes, moustache) jusqu'à sa fermeture.
+# Edge et Firefox : marque dans le titre de la fenêtre ; Chrome : bouton
+# « Navigation privée » lu par l'accessibilité de Windows. Rien ne sort du PC,
+# les titres des pages ne sont ni gardés ni journalisés.
+# Construire : depuis host/, `go build -o ../connectors/incognito/incognito.exe ./cmd/incognito-connector`
+id: incognito
+version: 0.1.0
+api: 1
+command: ["./incognito.exe"]
+events: []
+listens: []
+permissions: [windows]

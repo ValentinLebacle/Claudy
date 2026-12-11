@@ -1,0 +1,148 @@
+// Animations intégrées au firmware (ADR-027).
+// Les identifiants seront générés depuis schema/registry.yaml ; ils sont écrits à la main en attendant.
+// Ordre des valeurs de Pose : eyeOpen, pupilX, pupilY, browTilt, mouthCurve, mouthOpen.
+#pragma once
+
+#include <stddef.h>
+#include "props.h"
+#include "reaction.h"
+
+enum AnimId : uint8_t {
+  ANIM_NONE = 0,
+  ANIM_ACK = 1,       // accusé d'appui sur le bouton (clignement bref)
+  ANIM_SURPRISE = 2,
+  ANIM_ALERT = 3,
+  ANIM_JOY = 4,
+  ANIM_PILOT = 5,     // un avion traverse l'écran, Claudy le suit des yeux et met sa casquette
+  ANIM_INCOGNITO = 6, // le déguisement lui tombe dessus, il regarde à droite et à gauche, l'air louche
+  ANIM_COUNT
+};
+
+static const ReactionKey K_ACK[] = {
+    {80, Pose{0.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f}},
+    {200, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f}},
+};
+
+static const ReactionKey K_SURPRISE[] = {
+    {150, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.8f}},
+    {1200, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.8f}},
+    {1500, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f}},
+};
+
+static const ReactionKey K_ALERT[] = {
+    {120, Pose{1.0f, 0.0f, -0.3f, -0.4f, -0.2f, 0.3f}},
+    {1500, Pose{1.0f, 0.0f, -0.3f, -0.4f, -0.2f, 0.3f}},
+    {1800, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f}},
+};
+
+static const ReactionKey K_JOY[] = {
+    {200, Pose{0.7f, 0.0f, 0.0f, 0.0f, 0.8f, 0.3f}},
+    {1200, Pose{0.7f, 0.0f, 0.0f, 0.0f, 0.8f, 0.3f}},
+    {1500, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f}},
+};
+
+// Réveil endormi (bouton pressé pendant le sommeil, ADR-029), environ 11,5 s :
+// il se réveille doucement, observe lentement autour de lui, puis lutte un peu
+// contre le sommeil et se rendort. Interne au firmware, pas d'identifiant dans le protocole.
+static const ReactionKey K_PEEK[] = {
+    // Réveil doux
+    {700, Pose{0.12f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},    // les paupières s'entrouvrent
+    {1500, Pose{0.45f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},
+    {1800, Pose{0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},    // clignement lourd
+    {2400, Pose{0.7f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},    // yeux ouverts, encore ensommeillés
+    // Observation lente
+    {3600, Pose{0.7f, -0.9f, 0.0f, 0.0f, 0.0f, 0.0f}},   // regarde à gauche
+    {4800, Pose{0.7f, -0.9f, 0.0f, 0.0f, 0.0f, 0.0f}},
+    {4900, Pose{0.05f, -0.9f, 0.0f, 0.0f, 0.0f, 0.0f}},  // clignement
+    {5050, Pose{0.7f, -0.9f, 0.0f, 0.0f, 0.0f, 0.0f}},
+    {6400, Pose{0.7f, 0.9f, 0.0f, 0.0f, 0.0f, 0.0f}},    // regarde à droite
+    {7500, Pose{0.7f, 0.9f, 0.0f, 0.0f, 0.0f, 0.0f}},
+    {8300, Pose{0.65f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},   // revient au centre
+    {8900, Pose{0.65f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},
+    // Rendormissement
+    {9700, Pose{0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},    // paupières qui tombent
+    {10200, Pose{0.45f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // lutte un instant
+    {11000, Pose{0.1f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},
+    {11600, Pose{0.0f, 0.0f, 0.0f, -0.1f, 0.0f, 0.03f}}, // se rendort
+};
+
+// Un œil ouvert pendant le sommeil (rare, ADR-029), environ 5 s : un seul œil
+// s'entrouvre lentement, jette un regard, puis se referme. Deux versions, une par œil.
+// Les autres valeurs restent celles du sommeil (sourcils -0,1, bouche entrouverte).
+#define ONE_EYE_KEYS(S)                                                     \
+  {                                                                         \
+    {700, Pose{0.0f, 0.0f, 0.0f, -0.1f, 0.0f, 0.03f, (S) * 0.15f}},         \
+    {1500, Pose{0.0f, 0.0f, 0.0f, -0.1f, 0.0f, 0.03f, (S) * 0.55f}},        \
+    {2500, Pose{0.0f, (S) * 0.7f, 0.0f, -0.1f, 0.0f, 0.03f, (S) * 0.55f}},  \
+    {3600, Pose{0.0f, (S) * 0.7f, 0.0f, -0.1f, 0.0f, 0.03f, (S) * 0.55f}},  \
+    {4200, Pose{0.0f, 0.0f, 0.0f, -0.1f, 0.0f, 0.03f, (S) * 0.3f}},         \
+    {5200, Pose{0.0f, 0.0f, 0.0f, -0.1f, 0.0f, 0.03f, 0.0f}},               \
+  }
+static const ReactionKey K_ONE_EYE_R[] = ONE_EYE_KEYS(1.0f);
+static const ReactionKey K_ONE_EYE_L[] = ONE_EYE_KEYS(-1.0f);
+#undef ONE_EYE_KEYS
+
+// Aviateur (avions, ADR-030) : un petit avion traverse le haut de l'écran de gauche
+// à droite, Claudy le suit des yeux, bouche bée, puis sourit et met sa casquette,
+// qu'il garde tant que la notification de l'avion est affichée.
+static const ReactionKey K_PILOT[] = {
+    {250, Pose{1.0f, -1.0f, -0.4f, 0.3f, 0.0f, 0.0f}},   // regarde en haut à gauche
+    {2600, Pose{1.0f, 1.0f, -0.4f, 0.3f, 0.0f, 0.4f}},   // suit l'avion, bouche bée
+    {3000, Pose{1.0f, 1.0f, -0.4f, 0.3f, 0.0f, 0.4f}},
+    {3500, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.6f, 0.0f}},    // recentre, sourire
+    {4300, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.6f, 0.0f}},
+    {4800, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f}},
+};
+static const PropTrack T_PILOT[] = {
+    {PROP_PLANE, 150, 2900, -14, 8, 80, 2},  // traverse en montant légèrement
+};
+
+// Incognito (navigation privée, ADR-033) : chapeau, lunettes et moustache tombent
+// d'en haut sur son visage ; il plisse les yeux et jette des regards en coin,
+// puis garde le déguisement tant que la fenêtre privée est ouverte.
+static const ReactionKey K_INCOGNITO[] = {
+    {500, Pose{1.0f, 0.0f, -0.6f, 0.0f, 0.2f, 0.0f}},   // regarde ce qui tombe
+    {800, Pose{0.7f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f}},    // atterrissage : plisse les yeux
+    {1400, Pose{0.6f, -1.0f, 0.2f, 0.0f, 0.2f, 0.0f}},  // coup d'œil louche à gauche
+    {2200, Pose{0.6f, -1.0f, 0.2f, 0.0f, 0.2f, 0.0f}},
+    {2800, Pose{0.6f, 1.0f, 0.2f, 0.0f, 0.2f, 0.0f}},   // puis à droite
+    {3600, Pose{0.6f, 1.0f, 0.2f, 0.0f, 0.2f, 0.0f}},
+    {4200, Pose{0.75f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f}},
+    {4800, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f}},
+};
+static const PropTrack T_INCOGNITO[] = {
+    {PROP_DISGUISE, 0, 700, 0, -40, 0, 0},  // tombe d'en haut sur le visage
+};
+
+struct AnimDef {
+  const ReactionKey *keys;
+  size_t count;
+  const PropTrack *tracks;      // accessoires animés (facultatif)
+  uint8_t track_count;
+  uint8_t costume;              // accessoire gardé tant que la note est affichée (PROP_NONE sinon)
+  uint16_t costume_from;        // ms après le début de l'animation
+  uint8_t features;             // éléments que l'animation peut montrer (FT_*, ADR-019)
+};
+
+#define ANIM_DEF(k, ft) {k, sizeof(k) / sizeof(k[0]), nullptr, 0, PROP_NONE, 0, ft}
+#define ANIM_DEF_PROPS(k, t, costume, from, ft) \
+  {k, sizeof(k) / sizeof(k[0]), t, (uint8_t)(sizeof(t) / sizeof(t[0])), costume, from, ft}
+
+// Retourne l'animation, ou nullptr si l'identifiant est inconnu ou nul.
+inline const AnimDef *findAnim(uint8_t id) {
+  static const AnimDef table[ANIM_COUNT] = {
+      {nullptr, 0, nullptr, 0, PROP_NONE, 0, FT_EYES},
+      // Chaque animation dit quels éléments elle peut montrer : les yeux par défaut,
+      // bouche et sourcils seulement quand l'émotion en a besoin (ADR-019).
+      ANIM_DEF(K_ACK, FT_EYES),
+      ANIM_DEF(K_SURPRISE, FT_EYES | FT_MOUTH),
+      ANIM_DEF(K_ALERT, FT_EYES | FT_BROWS | FT_MOUTH),
+      ANIM_DEF(K_JOY, FT_EYES | FT_MOUTH),
+      // Aviateur : les yeux et la casquette suffisent.
+      ANIM_DEF_PROPS(K_PILOT, T_PILOT, PROP_PILOT_CAP, 3200, FT_EYES),
+      // Incognito : yeux seulement, la moustache tient lieu de bouche.
+      ANIM_DEF_PROPS(K_INCOGNITO, T_INCOGNITO, PROP_DISGUISE, 700, FT_EYES),
+  };
+  if (id == ANIM_NONE || id >= ANIM_COUNT) return nullptr;
+  return &table[id];
+}
