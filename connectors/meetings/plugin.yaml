@@ -1,0 +1,13 @@
+# Connecteur rendez-vous (ADR-037) : quelques minutes avant une réunion Teams ou un
+# rendez-vous du calendrier Outlook classique, Claudy affiche l'heure et le titre ;
+# le bouton ouvre la réunion Teams, ou l'événement dans Outlook.
+# Lecture locale par COM : ni compte, ni jeton. Rien ne sort du PC.
+# Construire : depuis host/, `go build -o ../connectors/meetings/meetings.exe ./cmd/meetings-connector`
+# Vérifier la lecture : `meetings.exe -list 24` ; test sans calendrier : ajouter "-fake" à command.
+id: meetings
+version: 0.1.0
+api: 1
+command: ["./meetings.exe"]
+events: []
+listens: [system.session.locked, system.session.unlocked, system.power.sleep, system.power.wake]
+permissions: [windows]

@@ -62,6 +62,7 @@ Règles :
 | ADR-032 | Mode chill après un long calme | Accepté |
 | ADR-033 | Connecteur incognito : déguisement pendant la navigation privée | Accepté |
 | ADR-034 | Animations hybrides : intégrées au firmware + fournies par les plugins | Accepté (direction), à concevoir |
+| ADR-037 | Connecteur rendez-vous : Outlook classique en local, note avant la réunion | Accepté |
 
 ---
 
@@ -626,4 +627,26 @@ Règle : **un changement de format ou de protocole commence par une ADR et une m
   - **Repli** : si la carte n'a pas l'animation (pas encore reçue, mémoire pleine, ancienne carte), la note s'affiche quand même, texte seul, comme aujourd'hui pour une animation inconnue.
 - **À concevoir au moment de le coder** : format du fichier d'animation d'un plugin et son validateur ; commande de protocole pour transmettre une définition (taille, CRC, réponse) ; identifiants dynamiques par plugin (pas de collision avec les animations intégrées) ; budget mémoire réservé sur la carte ; renvoi après reconnexion ou redémarrage de la carte ; limites (nombre de clés, de formes, durée) pour qu'un plugin ne puisse pas bloquer la carte.
 - **Conséquences** : un plugin inédit s'installe sans reflasher la carte. Le firmware ne grossit qu'avec les animations de base. Le moteur d'animation actuel (clés + accessoires en données) est déjà compatible : seule la provenance des données change.
+
+---
+
+## ADR-037 — Connecteur rendez-vous : Outlook classique en local, note avant la réunion
+
+- **Statut** : Accepté (2026-12-11, idée « plugin rendez-vous » d'[IDEAS.md](IDEAS.md) ; choix faits en l'absence de l'utilisateur, à valider)
+- **Contexte** : Prévenir avant une réunion Teams ou un rendez-vous, le bouton ouvrant la réunion. Question ouverte : la source et la connexion au compte (autorisation, jeton gardé où ?).
+- **Décision** :
+  - **Source : le calendrier d'Outlook classique, lu en local par COM** (Windows PowerShell, `Outlook.Application`, dossier Calendrier par défaut, récurrences développées), comme incognito lit l'accessibilité par PowerShell. **Aucun OAuth, aucun jeton, aucune clé à stocker** : Outlook est déjà connecté au compte (Microsoft 365, Exchange ou autre) et garde le calendrier en cache. Vérifié sur le PC de l'utilisateur : COM répond, 2 comptes.
+    - Si Outlook n'est pas ouvert, COM le lance en arrière-plan le temps de la lecture.
+    - **Pas de repli ICS pour l'instant** : COM suffit sur ce PC. À ajouter (URL ICS dans `config.yaml`, gardée comme un secret, ADR-013) seulement pour un PC sans Outlook classique (nouvel Outlook, Google Agenda seul).
+  - **Rythme** : le calendrier est relu toutes les 2 minutes (`refresh_minutes`), sur les 3 heures à venir ; le connecteur vérifie toutes les 10 s s'il faut prévenir. Rien n'est lu quand le PC est verrouillé ou en veille (`listens`, comme les avions). Un événement déplacé ou annulé est donc pris en compte en 2 minutes au plus.
+  - **Quand prévenir** : `lead_minutes` avant le début (**5 min** par défaut). Un événement découvert en retard (PC déverrouillé à 14 h 28 pour une réunion à 14 h 30) est signalé tout de suite, tant qu'il n'a pas commencé depuis plus de `grace_minutes` (2 min). Une seule note par occurrence.
+  - **Ignorés** : événements « toute la journée », annulés, ou marqués « Disponible » (pas une réunion à laquelle se rendre).
+  - **Note** : texte seul, **sans animation** (pas de changement de firmware, l'identifiant 9 reste libre pour une future animation « réunion »). Ligne 1 : `Teams 14:30` ou `RDV 14:30` ; ligne 2 : le titre de l'événement (tronqué, accents retirés par le cœur), ou rien si `show_subject: false`. Actionnable.
+  - **Priorité 50** par défaut (`priority`) : au-dessus des avions (30) et du déguisement (20), sous les alertes (60). Conséquence de l'ADR-031 : PC verrouillé (surveillance, 60 et plus), la note n'apparaît pas ; c'est voulu, le bouton ouvrirait la réunion sur un PC verrouillé.
+  - **Durée** : la note reste jusqu'à `grace_minutes` après le début (10 min au plus, limite de `NOTE`), puis disparaît. **Pendant la réunion, rien** : pas d'humeur « en réunion » (à voir si l'utilisateur le demande).
+  - **Lien Teams** : cherché dans l'emplacement puis dans le corps de l'invitation : `https://teams.microsoft.com/l/meetup-join/…`, `https://teams.microsoft.com/meet/…` ou `https://teams.live.com/meet/…`. Les liens réécrits par Safe Links (`safelinks.protection.outlook.com/?url=…`) sont décodés. Le lien ouvert est toujours `https` sur un de ces deux domaines.
+  - **Bouton** : lien Teams trouvé → ouvert dans le navigateur par défaut, qui propose l'application Teams ; sinon l'événement est ouvert dans Outlook (`GetItemFromID(...).Display()`, identifiant vérifié en hexadécimal avant d'être écrit dans le script). Pour une occurrence d'une série, c'est la série qui s'ouvre.
+  - **Clé de note** : empreinte courte (FNV) de l'identifiant Outlook et de l'heure de début, pour distinguer les occurrences d'une série sans envoyer l'identifiant.
+  - **Confidentialité** : le titre n'est envoyé qu'à l'écran de Claudy (désactivable). Rien n'est journalisé hormis l'heure de début et le type (Teams ou non) ; jamais le titre, les participants, le corps ni le lien. Le corps de l'invitation ne sert qu'à trouver le lien et n'est pas gardé. Rien ne sort du PC.
+- **Conséquences** : aucun changement de protocole. Le connecteur dépend d'Outlook classique ; le nouvel Outlook n'a pas d'interface COM. `-list` affiche les prochains événements (heures seulement) pour vérifier la lecture.
 

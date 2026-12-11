@@ -31,14 +31,6 @@ Points à régler avant de le coder :
   À dessiner.
 - **Fréquence** : un délai minimum entre deux clins d'œil, pour ne pas lasser.
 
-## Plugin rendez-vous (Teams, calendrier)
-
-Classique à prévoir : une notification avant une réunion Teams ou un rendez-vous
-du calendrier, le bouton ouvrant la réunion (lien Teams) ou l'événement.
-
-Points à régler : la source (Outlook / Microsoft 365, Google Agenda), le délai
-d'avance (5 min ?), la connexion au compte (autorisation, jeton gardé où ?).
-
 ## Mode « sortie d'usine » et premier réveil
 
 Idée de l'utilisateur (2026-12-11), précisée en conversation. Pas encore codée.

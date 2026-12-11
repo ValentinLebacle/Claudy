@@ -1,0 +1,6 @@
+# Connecteur rendez-vous (ADR-037). Source : calendrier par défaut d'Outlook classique.
+lead_minutes: 5      # prévenir N minutes avant le début
+grace_minutes: 2     # la note reste jusqu'à N minutes après le début (10 au plus)
+refresh_minutes: 2   # relecture du calendrier (déplacements, annulations)
+priority: 50         # 30 avions, 60 alertes (ADR-009) ; PC verrouillé : 60 et plus seulement
+show_subject: true   # false : seulement « Teams 14:30 », sans le titre
