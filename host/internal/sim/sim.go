@@ -20,6 +20,8 @@ var page []byte
 type Hub struct {
 	// OnMood impose une humeur depuis la page (tests) ; "" = retour à l'automatique.
 	OnMood func(mood string)
+	// OnAbsent simule un PC absent (true) ou de retour (false), ADR-039.
+	OnAbsent func(on bool)
 
 	mu       sync.Mutex
 	clients  map[chan string]struct{}
@@ -79,6 +81,16 @@ func (h *Hub) Serve(addr string) error {
 		}
 		if h.OnMood != nil {
 			h.OnMood(m)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("POST /absent", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Claudy") != "1" {
+			http.Error(w, "en-tête X-Claudy manquant", http.StatusForbidden)
+			return
+		}
+		if h.OnAbsent != nil {
+			h.OnAbsent(r.URL.Query().Get("on") == "1")
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})

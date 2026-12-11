@@ -66,6 +66,12 @@ func main() {
 
 	screen := sim.New()
 	screen.OnMood = pc.Force
+	screen.OnAbsent = func(on bool) {
+		dev.Silent.Store(on)
+		if !on {
+			dev.OnConnect() // renvoie l'humeur et les notes tues pendant l'absence
+		}
+	}
 	if *simAddr != "" {
 		go func() {
 			if err := screen.Serve(*simAddr); err != nil {

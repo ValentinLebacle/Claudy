@@ -627,3 +627,21 @@ Règle : **un changement de format ou de protocole commence par une ADR et une m
 - **À concevoir au moment de le coder** : format du fichier d'animation d'un plugin et son validateur ; commande de protocole pour transmettre une définition (taille, CRC, réponse) ; identifiants dynamiques par plugin (pas de collision avec les animations intégrées) ; budget mémoire réservé sur la carte ; renvoi après reconnexion ou redémarrage de la carte ; limites (nombre de clés, de formes, durée) pour qu'un plugin ne puisse pas bloquer la carte.
 - **Conséquences** : un plugin inédit s'installe sans reflasher la carte. Le firmware ne grossit qu'avec les animations de base. Le moteur d'animation actuel (clés + accessoires en données) est déjà compatible : seule la provenance des données change.
 
+
+---
+
+## ADR-039 — Humeur « seul » : la carte se détend quand le PC se tait
+
+- **Statut** : Accepté (2026-12-11, idée de l'utilisateur dans IDEAS.md ; choix de rendu fait en son absence, à confirmer)
+- **Contexte** : Quand le PC s'éteint, plante ou que l'app est fermée, la carte garde la dernière humeur reçue. Un PC éteint alors qu'il était verrouillé laisse Claudy en surveillance (`watch`) indéfiniment. Le battement existe déjà : le cœur envoie `PING` toutes les 5 s (PROTOCOL.md §4.4), mais la carte ne s'en servait pas.
+- **Décision** :
+  - **Pas de nouvelle commande** : le battement est le `PING` existant (5 s). Toute ligne valide reçue du PC compte comme signe de vie.
+  - **Délai** : 15 s sans aucune ligne valide (trois `PING` manqués) → Claudy est « seul ». Aussi au démarrage sans PC (batterie, chargeur).
+  - **Rendu : le mode chill** (ADR-032), pas le sommeil ni une humeur dédiée. Humeur normale, entrée lente de 5 s, aucune animation ni accessoire nouveau (les numéros 11 et 7 réservés restent libres). Raisons : l'ADR-020 dit que « le sommeil est signalé, pas deviné » ; ARCHITECTURE.md §3.2 décrit DISCONNECTED comme une humeur qui « glisse vers neutre lentement », sans animation de déconnexion ; une carte sur batterie sans PC reste vivante au lieu de dormir.
+  - **Exception : endormi, il reste endormi.** Un PC en veille (`MOOD sleep`) se tait normalement ; Claudy ne doit pas se réveiller en chill.
+  - **Retour du PC** : à la première ligne valide, la carte reprend d'elle-même l'humeur d'avant (`normal`, `watch` ou `chill` imposé), sans attendre le cœur : utile si l'app s'était figée sans reconnexion USB. Après une reconnexion, le cœur renvoie de toute façon l'humeur (§4.3), qui l'emporte.
+  - Un appui sur le bouton le sort du chill comme d'habitude ; il y revient après le délai normal du chill (10 min).
+  - Les notes affichées gardent leur durée de vie et s'éteignent seules.
+  - **Simulateur** : bouton « PC absent » qui fait taire le cœur (plus de `PING` ni de commande) sans couper le port, pour voir Claudy passer en chill au bout de 15 s ; un second clic rétablit la liaison et renvoie l'humeur et les notes.
+- **Conséquences** : quelques lignes dans `main.cpp`, rien dans `anims.h` ni `props.h`. Le miroir d'écran montre l'état par `cl=` (chill), sans champ nouveau.
+- **Questions ouvertes** : faut-il qu'il s'endorme après un long moment seul (la nuit, PC éteint) ? Le délai de 15 s convient-il ?

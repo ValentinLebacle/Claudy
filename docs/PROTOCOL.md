@@ -122,7 +122,7 @@ Humeurs de la V1 (ADR-029), envoyées par le cœur selon l'état du PC :
 
 Le PC envoie `PING` toutes les **5 secondes** quand il est connecté. L'ESP32 répond `STATUS pong state=<ETAT>`.
 
-Si l'ESP32 ne reçoit aucun `PING` pendant **15 secondes**, il passe en état DISCONNECTED (ARCHITECTURE.md §3.2). Il ne répond à rien et ne change pas d'apparence brutale.
+Si l'ESP32 ne reçoit aucune ligne valide (`PING` ou autre) pendant **15 secondes**, il passe en état DISCONNECTED (ARCHITECTURE.md §3.2) : Claudy est « seul » (ADR-039). Il se détend en mode chill (entrée lente, aucune animation de déconnexion), sauf s'il dort (`MOOD sleep`), auquel cas il reste endormi. À la première ligne valide reçue, il reprend l'humeur d'avant ; une humeur renvoyée par le cœur l'emporte.
 
 Le PC n'envoie pas de `PING` plus souvent que nécessaire : c'est la seule activité régulière du lien.
 

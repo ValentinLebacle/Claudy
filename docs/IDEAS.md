@@ -99,9 +99,5 @@ vérifier avec la batterie utilisée.
 - **Animations fournies par les plugins** : direction retenue, voir l'ADR-034 (mode hybride).
   Les plugins « Gen Z » et rendez-vous en seraient les premiers utilisateurs naturels.
 
-- **Humeur « seul »** (2026-12-11) : sans aucun message du PC pendant environ 15 s
-  (PC éteint, planté, app fermée), la carte prend d'elle-même une humeur « seul »
-  (s'endort ou reste en chill) au lieu de garder la dernière humeur, par exemple la
-  surveillance. Elle reprend l'humeur envoyée par le PC dès son retour.
 - **Plugin Grafana** : alerte critique → animation d'alerte, bouton → tableau de bord
   (déjà prévu dans le concept de départ ; correspondance des champs décrite dans l'ADR-026).

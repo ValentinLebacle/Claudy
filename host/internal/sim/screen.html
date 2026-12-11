@@ -30,6 +30,7 @@
   <button data-m="watch">Verrouillé</button>
   <button data-m="sleep">En veille</button>
   <button data-m="chill">Chill</button>
+  <button id="absent">PC absent</button>
 </div>
 <p class="help">Image calculée par la carte (build <code>c3-sim</code>) et redessinée ici, 240×240 comme l'écran ST7789.
 Le bouton BOOT de la carte joue le rôle du bouton de Claudy.</p>
@@ -192,6 +193,13 @@ document.getElementById('palette').onclick = e => {
 for (const b of document.querySelectorAll('#moods button')) {
   b.onclick = () => fetch('/mood?m=' + b.dataset.m, { method: 'POST', headers: { 'X-Claudy': '1' } });
 }
+// PC absent (ADR-039) : le cœur se tait ; au bout de 15 s, Claudy se croit seul.
+let absent = false;
+document.getElementById('absent').onclick = e => {
+  absent = !absent;
+  e.target.textContent = absent ? 'PC de retour' : 'PC absent';
+  fetch('/absent?on=' + (absent ? 1 : 0), { method: 'POST', headers: { 'X-Claudy': '1' } });
+};
 requestAnimationFrame(render);
 </script>
 </body>

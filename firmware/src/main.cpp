@@ -274,7 +274,7 @@ static void handleClear(const String &args, unsigned long now) {
 
 // MOOD <normal|watch|sleep|chill>   (PROTOCOL.md §4.3, ADR-029, ADR-032)
 // `chill` = humeur normale, mode chill tout de suite et sans délai (tests, simulateur).
-static void handleMood(String name, unsigned long now) {
+static void handleMood(String name, unsigned long now, bool reply = true) {
   name.trim();
   Mood m;
   chill_forced = (name == "chill");
@@ -298,7 +298,22 @@ static void handleMood(String name, unsigned long now) {
     mood = m;
     onNoteChanged(now);  // masque ou réaffiche la note selon la nouvelle humeur
   }
-  send_line("OK MOOD");
+  if (reply) send_line("OK MOOD");
+}
+
+// Humeur « seul » (ADR-039) : sans aucune ligne valide du PC pendant 15 s (le cœur
+// envoie PING toutes les 5 s), Claudy se détend en chill. Endormi, il reste endormi.
+// À la première ligne reçue, il reprend l'humeur d'avant.
+#ifndef ALONE_AFTER_MS
+#define ALONE_AFTER_MS 15000UL
+#endif
+static unsigned long last_rx = 0;
+static const char *alone_from = nullptr;  // humeur d'avant ; nullptr = pas seul
+
+static void checkAlone(unsigned long now) {
+  if (alone_from || mood == Mood::SLEEP || now - last_rx < ALONE_AFTER_MS) return;
+  alone_from = chill_forced ? "chill" : moodName();
+  handleMood("chill", now, false);
 }
 
 // Traite une ligne reçue, sans le '\n'
@@ -313,6 +328,12 @@ static void handle_line(const char *line, unsigned long now) {
   if (crc8(line, payload_len) != expected) {
     reply_err("BAD_CRC");
     return;
+  }
+
+  last_rx = now;
+  if (alone_from) {
+    handleMood(alone_from, now, false);  // le PC est revenu (ADR-039)
+    alone_from = nullptr;
   }
 
   String cmd(line);
@@ -421,6 +442,8 @@ void loop() {
     else reaction.play(K_ONE_EYE_L, sizeof(K_ONE_EYE_L) / sizeof(K_ONE_EYE_L[0]), pose, now);
     next_one_eye = now + random(45000, 150000);
   }
+
+  checkAlone(now);
 
   // Expiration des notes et promotion de la note en attente.
   if (notes.update(now)) onNoteChanged(now);
