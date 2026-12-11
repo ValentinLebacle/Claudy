@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"claudy/host/internal/defs"
 	"claudy/host/internal/plugin"
 	"claudy/host/internal/proto"
 )
@@ -36,6 +37,11 @@ type Sender interface {
 	Send(payload string) error
 }
 
+// Requester envoie une commande et attend la réponse de la carte (DEF, PROTOCOL.md §4.10).
+type Requester interface {
+	Request(payload string) (string, error)
+}
+
 type note struct {
 	plugin  *plugin.Plugin
 	key     string
@@ -51,6 +57,9 @@ type Router struct {
 	Device  Sender
 	Plugins []*plugin.Plugin
 
+	defs []defs.Def                          // animations et accessoires des plugins (ADR-040)
+	dyn  map[*plugin.Plugin]map[string]int // nom local → identifiant (64 à 79), par plugin
+
 	mu      sync.Mutex
 	nextRef uint16
 	byRef   map[uint16]*note
@@ -59,7 +68,52 @@ type Router struct {
 
 // New crée un Router.
 func New(dev Sender, plugins []*plugin.Plugin) *Router {
-	return &Router{Device: dev, Plugins: plugins, byRef: map[uint16]*note{}, byKey: map[string]uint16{}}
+	r := &Router{Device: dev, Plugins: plugins, byRef: map[uint16]*note{}, byKey: map[string]uint16{},
+		dyn: map[*plugin.Plugin]map[string]int{}}
+	// Identifiants dynamiques attribués dans l'ordre des plugins (ADR-040).
+	nextAnim, nextProp := defs.FirstID, defs.FirstID
+	for _, p := range plugins {
+		if p.Anims == nil {
+			continue
+		}
+		d, names, err := p.Anims.Encode(&nextAnim, &nextProp)
+		if err != nil {
+			log.Printf("[%s] animations ignorées : %v", p.ID, err)
+			continue
+		}
+		r.defs = append(r.defs, d...)
+		r.dyn[p] = names
+	}
+	return r
+}
+
+// UploadDefs envoie à la carte les définitions des plugins, après DEF RESET (PROTOCOL.md §4.10).
+// Renvoie le nombre de définitions acceptées. Une définition refusée manque, simplement :
+// les notes qui la demandent s'affichent en texte seul.
+func (r *Router) UploadDefs(dev Requester) int {
+	if reply, err := dev.Request("DEF RESET"); err != nil || reply != "OK DEF" {
+		log.Printf("carte sans définitions de plugins (%q, %v) : leurs animations en texte seul", reply, err)
+		return 0
+	}
+	ok := 0
+	for _, d := range r.defs {
+		var reply string
+		var err error
+		for _, l := range defs.Lines(d) {
+			if reply, err = dev.Request(l); err != nil || reply != "OK DEF" {
+				break
+			}
+		}
+		if err != nil || reply != "OK DEF" {
+			log.Printf("%s %q (%d) refusé par la carte : %q %v", d.Kind, d.Name, d.ID, reply, err)
+			continue
+		}
+		ok++
+	}
+	if len(r.defs) > 0 {
+		log.Printf("définitions des plugins : %d/%d acceptées", ok, len(r.defs))
+	}
+	return ok
 }
 
 func keyOf(p *plugin.Plugin, key string) string { return p.ID + "\x00" + key }
@@ -100,7 +154,11 @@ func (r *Router) notify(p *plugin.Plugin, m plugin.Message) {
 	}
 	anim := 0
 	if m.Anim != "" {
-		id, ok := Anims[m.Anim]
+		// Les animations du plugin d'abord, puis les intégrées (ADR-040).
+		id, ok := r.dyn[p][m.Anim]
+		if !ok {
+			id, ok = Anims[m.Anim]
+		}
 		if !ok {
 			log.Printf("[%s] animation inconnue %q : texte seul", p.ID, m.Anim)
 		}

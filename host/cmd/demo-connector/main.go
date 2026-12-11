@@ -60,7 +60,8 @@ func main() {
 	notify := func() {
 		count++
 		send(message{
-			Type: "notify", Key: fmt.Sprintf("test-%d", count), Anim: "alert",
+			// "letter" vient de connectors/demo/anims.yaml (ADR-040), envoyée à la carte par le cœur.
+			Type: "notify", Key: fmt.Sprintf("test-%d", count), Anim: "letter",
 			Text: fmt.Sprintf("Test %d|appuyez", count), TTL: 120, Priority: 60, Action: true,
 		})
 		logf.Printf("notification test-%d envoyée", count)

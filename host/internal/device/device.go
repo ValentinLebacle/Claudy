@@ -9,8 +9,10 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.bug.st/serial"
@@ -27,16 +29,66 @@ type Device struct {
 	Port string
 	// Lines reçoit les lignes vérifiées venant de la carte (hors pong).
 	Lines chan string
-	// OnConnect est appelé après une poignée de main réussie.
-	OnConnect func()
+	// OnConnect est appelé après une poignée de main réussie, en tâche de fond (il peut
+	// utiliser Request). Il renvoie le nombre de définitions de plugins acceptées par la
+	// carte (PROTOCOL.md §4.10), comparé ensuite au champ defs= des pongs.
+	OnConnect func() int
 
 	mu   sync.Mutex
 	port serial.Port
+
+	reqMu   sync.Mutex  // une requête à la fois
+	waiting atomic.Bool // une requête attend sa réponse
+	reply   chan string
+	syncing atomic.Bool  // OnConnect en cours
+	defs    atomic.Int64 // définitions acceptées au dernier envoi
 }
 
 // New crée un Device.
 func New(port string) *Device {
-	return &Device{Port: port, Lines: make(chan string, 32)}
+	return &Device{Port: port, Lines: make(chan string, 32), reply: make(chan string, 1)}
+}
+
+// Request envoie une commande DEF et attend sa réponse (1 s au plus, PROTOCOL.md §4.10).
+func (d *Device) Request(payload string) (string, error) {
+	d.reqMu.Lock()
+	defer d.reqMu.Unlock()
+	select {
+	case <-d.reply: // réponse tardive d'une requête précédente
+	default:
+	}
+	d.waiting.Store(true)
+	defer d.waiting.Store(false)
+	if err := d.Send(payload); err != nil {
+		return "", err
+	}
+	select {
+	case r := <-d.reply:
+		return r, nil
+	case <-time.After(time.Second):
+		return "", errors.New("pas de réponse")
+	}
+}
+
+// isReply : réponse possible à une commande DEF (une ancienne carte répond UNKNOWN_CMD).
+func isReply(p string) bool {
+	for _, s := range []string{"OK DEF", "ERR DEF_", "ERR UNKNOWN_CMD", "ERR BAD_"} {
+		if strings.HasPrefix(p, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// resync lance OnConnect en tâche de fond, sauf s'il tourne déjà.
+func (d *Device) resync() {
+	if d.OnConnect == nil || !d.syncing.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		d.defs.Store(int64(d.OnConnect()))
+		d.syncing.Store(false)
+	}()
 }
 
 // Find cherche le port de la carte par son VID USB.
@@ -166,9 +218,7 @@ func (d *Device) session(ctx context.Context) error {
 			}
 		}
 	}
-	if d.OnConnect != nil {
-		d.OnConnect()
-	}
+	d.resync()
 
 	ping := time.NewTicker(5 * time.Second)
 	defer ping.Stop()
@@ -188,10 +238,33 @@ func (d *Device) session(ctx context.Context) error {
 				log.Printf("ligne ignorée : %v", err)
 				continue
 			}
+			if d.waiting.Load() && isReply(payload) {
+				select {
+				case d.reply <- payload:
+				default:
+				}
+				continue
+			}
 			if strings.HasPrefix(payload, "STATUS pong") {
+				// Carte redémarrée sans coupure USB : elle a perdu ses définitions, on renvoie tout.
+				if n, ok := field(payload, "defs="); ok && int64(n) != d.defs.Load() && !d.syncing.Load() {
+					log.Printf("la carte a %d définitions au lieu de %d : renvoi", n, d.defs.Load())
+					d.resync()
+				}
 				continue
 			}
 			d.Lines <- payload
 		}
 	}
+}
+
+// field lit un entier "<clé>=<n>" dans une ligne.
+func field(line, key string) (int, bool) {
+	for _, f := range strings.Fields(line) {
+		if v, ok := strings.CutPrefix(f, key); ok {
+			n, err := strconv.Atoi(v)
+			return n, err == nil
+		}
+	}
+	return 0, false
 }

@@ -1,0 +1,26 @@
+# Animations fournies par le connecteur de démonstration (ADR-040, PACK_FORMAT.md §13).
+# Le cœur les valide au chargement et les envoie à la carte : pas besoin de reflasher.
+format: 1
+props:
+  # Enveloppe de 16 × 11 dans le coin en haut à droite (les yeux restent libres).
+  - id: letter
+    face: false
+    shapes:
+      - rect: [62, 3, 16, 11]
+      - hole: [63, 4, 14, 9]
+      - line: [63, 4, 7, 5]    # rabat
+      - line: [76, 4, -6, 5]
+anims:
+  # Une enveloppe arrive par la droite ; Claudy la regarde, surpris, puis sourit.
+  # Elle reste dans le coin tant que la note est affichée.
+  - id: letter
+    features: [eyes, mouth]
+    keys:
+      - { t: 250, eyes: { pupil: [0.9, -0.6] }, mouth: { open: 0.3 } }
+      - { t: 1200 }
+      - { t: 1600, eyes: { pupil: [0, 0] }, mouth: { curve: 0.6, open: 0 } }
+      - { t: 2400 }
+      - { t: 2900, mouth: { curve: 0.2 } }
+    tracks:
+      - { prop: letter, t0: 0, t1: 600, from: [30, 0], to: [0, 0] }
+    costume: { prop: letter, from: 600 }

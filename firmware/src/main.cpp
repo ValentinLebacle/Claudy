@@ -7,6 +7,7 @@
 #include "anims.h"
 #include "boot_anim.h"
 #include "button.h"
+#include "dyn.h"
 #include "idle.h"
 #include "notes.h"
 #include "props.h"
@@ -326,7 +327,7 @@ static void handle_line(const char *line, unsigned long now) {
     }
     send_line(String("HELLO fw=") + FW_VERSION + " proto=1 pack=builtin state=" + state);
   } else if (cmd == "PING") {
-    send_line(String("STATUS pong state=") + state);
+    send_line(String("STATUS pong state=") + state + " defs=" + dynCount());
   } else if (cmd == "STATUS") {
     send_line(String("STATUS fw=") + FW_VERSION + " proto=1 pack=builtin state=" + state +
               " uptime=" + String(millis() / 1000) + " cpu=" + String(getCpuFrequencyMhz()) +
@@ -338,6 +339,8 @@ static void handle_line(const char *line, unsigned long now) {
     handleClear(cmd.substring(6), now);
   } else if (cmd.startsWith("MOOD ")) {
     handleMood(cmd.substring(5), now);
+  } else if (cmd.startsWith("DEF ")) {
+    send_line(handleDef(cmd.substring(4)));  // définitions des plugins (ADR-040)
   } else {
     reply_err("UNKNOWN_CMD");
   }
@@ -460,12 +463,12 @@ void loop() {
   }
   // Accessoires visibles (ADR-030), au rythme des poses. Endormi : aucun.
   // Chaque forme est décrite une fois (puis toutes les 5 s, pour une page ouverte en retard).
-  static uint32_t described = 0;
+  static uint8_t described[32];  // un bit par identifiant (0 à 255, plugins compris)
   static unsigned long last_describe_reset = 0;
   static bool had_props = false;
   if (now - last_describe_reset >= 5000) {
     last_describe_reset = now;
-    described = 0;
+    memset(described, 0, sizeof(described));
   }
   if (now - last_pose_tx == 0) {  // même tour que la ligne de pose
     ActiveProp active[4];
@@ -475,8 +478,8 @@ void loop() {
       for (uint8_t i = 0; i < n; i++) {
         const PropDef *def = findProp(active[i].id);
         if (!def) continue;
-        if (!(described & (1UL << active[i].id))) {
-          described |= 1UL << active[i].id;
+        if (!(described[active[i].id >> 3] & (1 << (active[i].id & 7)))) {
+          described[active[i].id >> 3] |= 1 << (active[i].id & 7);
           String sh = String("SCR shape ") + active[i].id + " face=" + (def->face ? 1 : 0);
           for (uint8_t k = 0; k < def->count; k++) {
             const Shape &s = def->shapes[k];

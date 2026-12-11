@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"claudy/host/internal/defs"
 )
 
 // API est la version de l'API connecteur prise en charge.
@@ -59,7 +61,8 @@ type Incoming struct {
 // Plugin est un connecteur chargé.
 type Plugin struct {
 	Manifest
-	Dir string
+	Dir   string
+	Anims *defs.File // anims.yaml du plugin (ADR-040), nil s'il n'y en a pas ou s'il est invalide
 
 	mu    sync.Mutex
 	stdin io.WriteCloser
@@ -99,7 +102,12 @@ func LoadAll(dir string) ([]*Plugin, error) {
 		if m.API != API {
 			return nil, fmt.Errorf("%s : API %d non prise en charge (attendue : %d)", m.ID, m.API, API)
 		}
-		out = append(out, &Plugin{Manifest: m, Dir: pdir})
+		// anims.yaml invalide : le plugin tourne quand même, ses notes en texte seul (ADR-040).
+		anims, err := defs.Load(pdir)
+		if err != nil {
+			log.Printf("[%s] animations ignorées : %v", m.ID, err)
+		}
+		out = append(out, &Plugin{Manifest: m, Dir: pdir, Anims: anims})
 	}
 	return out, nil
 }

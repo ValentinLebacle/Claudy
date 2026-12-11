@@ -124,6 +124,9 @@ struct AnimDef {
   uint8_t features;             // éléments que l'animation peut montrer (FT_*, ADR-019)
 };
 
+// Animations fournies par les plugins (ADR-040) : identifiants DYN_FIRST et plus, dans dyn.h.
+const AnimDef *dynAnim(uint8_t id);
+
 #define ANIM_DEF(k, ft) {k, sizeof(k) / sizeof(k[0]), nullptr, 0, PROP_NONE, 0, ft}
 #define ANIM_DEF_PROPS(k, t, costume, from, ft) \
   {k, sizeof(k) / sizeof(k[0]), t, (uint8_t)(sizeof(t) / sizeof(t[0])), costume, from, ft}
@@ -143,6 +146,7 @@ inline const AnimDef *findAnim(uint8_t id) {
       // Incognito : yeux seulement, la moustache tient lieu de bouche.
       ANIM_DEF_PROPS(K_INCOGNITO, T_INCOGNITO, PROP_DISGUISE, 700, FT_EYES),
   };
+  if (id >= DYN_FIRST) return dynAnim(id);
   if (id == ANIM_NONE || id >= ANIM_COUNT) return nullptr;
   return &table[id];
 }

@@ -99,6 +99,10 @@ static const Shape S_DISGUISE[] = {
     {SH_LINE, 56, 56, 2, -3},
 };
 
+// Accessoires fournis par les plugins (ADR-040) : identifiants DYN_FIRST et plus, dans dyn.h.
+static const uint8_t DYN_FIRST = 64;
+const PropDef *dynProp(uint8_t id);
+
 #define PROP_DEF(s, face) {s, (uint8_t)(sizeof(s) / sizeof(s[0])), face}
 
 inline const PropDef *findProp(uint8_t id) {
@@ -108,6 +112,7 @@ inline const PropDef *findProp(uint8_t id) {
       PROP_DEF(S_PLANE, false),
       PROP_DEF(S_DISGUISE, true),
   };
+  if (id >= DYN_FIRST) return dynProp(id);
   if (id == PROP_NONE || id >= PROP_COUNT) return nullptr;
   return &table[id];
 }

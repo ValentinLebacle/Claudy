@@ -41,9 +41,12 @@ func main() {
 	dev := device.New(*port)
 	router := core.New(dev, plugins)
 	pc := &core.PCState{Device: dev, Router: router}
-	dev.OnConnect = func() {
+	// Définitions des plugins d'abord : une note dont l'animation manque serait en texte seul (ADR-040).
+	dev.OnConnect = func() int {
+		n := router.UploadDefs(dev)
 		pc.Resend()
 		router.Resend()
+		return n
 	}
 
 	// État du PC : verrouillage → surveillance, veille → sommeil (ADR-029).
