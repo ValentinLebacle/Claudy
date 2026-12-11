@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -17,15 +18,48 @@ import (
 	"claudy/host/internal/syswatch"
 )
 
-// sendFactory met Claudy en mode « sortie d'usine », ou l'annule (ADR-035).
-func sendFactory(dev *device.Device, on bool) {
+// sendFactory met Claudy en mode « sortie d'usine », avec un prénom facultatif,
+// ou l'annule (ADR-035, ADR-042).
+func sendFactory(dev *device.Device, on bool, name string) error {
 	cmd := "FACTORY"
 	if !on {
 		cmd = "FACTORY off"
+	} else if name != "" {
+		n, err := cleanName(name)
+		if err != nil {
+			return err
+		}
+		cmd += " name=" + n
 	}
 	if err := dev.Send(cmd); err != nil {
 		log.Printf("%s non transmis : %v", cmd, err)
 	}
+	return nil
+}
+
+var accents = strings.NewReplacer(
+	"à", "a", "â", "a", "ä", "a", "á", "a", "ã", "a", "å", "a", "ç", "c",
+	"é", "e", "è", "e", "ê", "e", "ë", "e", "î", "i", "ï", "i", "í", "i", "ì", "i",
+	"ô", "o", "ö", "o", "ó", "o", "ò", "o", "õ", "o", "ù", "u", "û", "u", "ü", "u", "ú", "u",
+	"ÿ", "y", "ñ", "n", "À", "A", "Â", "A", "Ä", "A", "Á", "A", "Ç", "C",
+	"É", "E", "È", "E", "Ê", "E", "Ë", "E", "Î", "I", "Ï", "I", "Í", "I",
+	"Ô", "O", "Ö", "O", "Ó", "O", "Ù", "U", "Û", "U", "Ü", "U", "Ú", "U", "Ñ", "N",
+	"æ", "ae", "Æ", "AE", "œ", "oe", "Œ", "OE", " ", "-",
+)
+
+// cleanName simplifie un prénom pour la carte (PROTOCOL.md §4.10) : accents retirés,
+// espaces en tirets, puis 1 à 12 caractères A-Z a-z 0-9 '-'.
+func cleanName(s string) (string, error) {
+	n := accents.Replace(strings.TrimSpace(s))
+	if n == "" || len(n) > 12 {
+		return "", fmt.Errorf("prénom de 1 à 12 lettres attendu (reçu %q)", s)
+	}
+	for _, c := range n {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') {
+			return "", fmt.Errorf("prénom %q : seulement lettres, chiffres et tirets", s)
+		}
+	}
+	return n, nil
 }
 
 func main() {
@@ -33,7 +67,13 @@ func main() {
 	dir := flag.String("connectors", "connectors", "dossier des connecteurs")
 	simAddr := flag.String("sim", "127.0.0.1:8765", "adresse locale du simulateur d'écran (vide = désactivé)")
 	duration := flag.Duration("duration", 0, "arrêt automatique après cette durée (tests), 0 = jamais")
+	name := flag.String("name", "", "prénom envoyé avec la sortie d'usine (Ctrl+Alt+Maj+F), vide = sans prénom")
 	flag.Parse()
+	if *name != "" {
+		if _, err := cleanName(*name); err != nil {
+			log.Fatalf("-name : %v", err)
+		}
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -71,7 +111,7 @@ func main() {
 			case syswatch.Resume:
 				pc.SetAsleep(false)
 			case syswatch.Factory:
-				sendFactory(dev, true)
+				sendFactory(dev, true, *name) // déjà vérifié au démarrage
 			}
 		})
 		log.Printf("surveillance de l'état du PC indisponible : %v", err)
@@ -79,7 +119,7 @@ func main() {
 
 	screen := sim.New()
 	screen.OnMood = pc.Force
-	screen.OnFactory = func(on bool) { sendFactory(dev, on) }
+	screen.OnFactory = func(on bool, name string) error { return sendFactory(dev, on, name) }
 	if *simAddr != "" {
 		go func() {
 			if err := screen.Serve(*simAddr); err != nil {

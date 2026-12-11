@@ -20,8 +20,9 @@ var page []byte
 type Hub struct {
 	// OnMood impose une humeur depuis la page (tests) ; "" = retour à l'automatique.
 	OnMood func(mood string)
-	// OnFactory active (true) ou annule (false) le mode « sortie d'usine » (ADR-035).
-	OnFactory func(on bool)
+	// OnFactory active (true) ou annule (false) le mode « sortie d'usine » (ADR-035),
+	// avec un prénom facultatif (ADR-042). Erreur : prénom refusé.
+	OnFactory func(on bool, name string) error
 
 	mu       sync.Mutex
 	clients  map[chan string]struct{}
@@ -91,7 +92,10 @@ func (h *Hub) Serve(addr string) error {
 			return
 		}
 		if h.OnFactory != nil {
-			h.OnFactory(on == "1")
+			if err := h.OnFactory(on == "1", r.URL.Query().Get("name")); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
