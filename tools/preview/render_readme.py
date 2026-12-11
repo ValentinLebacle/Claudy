@@ -44,6 +44,12 @@ DISGUISE = [
     (1, 24, 55, 3, 2), (1, 53, 55, 3, 2), (3, 23, 56, -2, -3), (3, 56, 56, 2, -3),
 ]
 
+FLAMES = [  # PC à fond (ADR-041, firmware/src/overdrive.h)
+    (1, 40, 1, 1, 1), (1, 40, 2, 2, 2), (1, 39, 4, 3, 2), (1, 38, 6, 5, 3), (1, 37, 9, 7, 3), (1, 36, 12, 9, 4), (1, 37, 16, 7, 2), (1, 38, 18, 5, 1), (2, 39, 12, 3, 5), (2, 40, 10, 1, 2),
+    (1, 16, 5, 1, 1), (1, 16, 6, 2, 2), (1, 17, 8, 3, 2), (1, 18, 10, 5, 3), (1, 18, 13, 7, 3), (1, 19, 16, 5, 2), (1, 20, 18, 3, 1), (2, 20, 13, 3, 4),
+    (1, 63, 5, 1, 1), (1, 62, 6, 2, 2), (1, 60, 8, 3, 2), (1, 57, 10, 5, 3), (1, 55, 13, 7, 3), (1, 56, 16, 5, 2), (1, 57, 18, 3, 1), (2, 57, 13, 3, 4),
+]
+
 
 def pose(eo=1.0, px=0.0, py=0.0, bt=0.0, mc=0.2, mo=0.0):
     return dict(eo=eo, px=px, py=py, bt=bt, mc=mc, mo=mo)
@@ -156,6 +162,8 @@ def main():
     render("plane", pose(px=0.6, py=-0.4), props=[(PLANE, 52, 4)])        # l'avion passe
     render("pilot", pose(), props=[(PILOT_CAP, 0, 0)], note=["EZY24PA", "1070 m"], act=True)
     render("incognito", pose(eo=0.6, px=-1.0, py=0.2), props=[(DISGUISE, 0, 0)])
+    render("overdrive", pose(px=0.5, bt=0.4, mc=0.9, mo=0.5), brows=True, mouth=True,
+           props=[(FLAMES, 0, -1)], note=["CPU 97 %"])
 
     fps = 15
     # Vie au repos : clignement, coup d'œil, clignement double.
