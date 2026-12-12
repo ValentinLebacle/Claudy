@@ -139,7 +139,7 @@ centre (`lat`, `lon`), rayon (`radius_km`), heures d'utilisation par jour (`acti
 
 ## Et ensuite
 
-- Câbler et piloter le vrai écran ST7789.
+- Écran ST7789 : afficher le texte des notes (police 4×6, ADR-022) ; le visage s'affiche déjà.
 - Plugins : Grafana (alerte critique), rendez-vous Teams / calendrier, mode « Gen Z ».
 - Animations fournies par les plugins, en plus de celles du firmware (ADR-034).
 - Mode « sortie d'usine » avec un premier réveil spécial, humeur « seul » quand le PC

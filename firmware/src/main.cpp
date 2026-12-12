@@ -8,13 +8,14 @@
 #include "anims.h"
 #include "boot_anim.h"
 #include "button.h"
+#include "display.h"
 #include "idle.h"
 #include "notes.h"
 #include "props.h"
 #include "reaction.h"
 #include "watch.h"
 
-static const char FW_VERSION[] = "0.0.6";
+static const char FW_VERSION[] = "0.0.7";
 static const int PROTO = 1;
 static const size_t MAX_LINE = 128;
 static const size_t MAX_TEXT = 40;
@@ -24,6 +25,7 @@ static size_t rx_len = 0;
 
 static BootAnim boot;
 static Button button;
+static Display lcd;
 static NoteQueue notes;
 static Reaction reaction;
 static IdleLife idle;
@@ -421,6 +423,26 @@ void setup() {
   delay(1500);  // laisse le temps à l'hôte d'ouvrir le port
 
   button.begin();
+#ifdef LCD_SELFTEST
+  // Diagnostic de l'écran : chaque réglage SPI (reset matériel par RES entre deux)
+  // affiche un nombre de bandes différent, 3 s chacun, en boucle.
+  static const uint8_t modes[] = {SPI_MODE0, SPI_MODE3};
+  static const uint32_t speeds[] = {40000000, 10000000, 1000000};
+  for (;;) {
+    uint8_t n = 0;
+    for (uint8_t m : modes)
+      for (uint32_t hz : speeds) {
+        n++;
+        lcd.mode = m;
+        lcd.hz = hz;
+        lcd.begin();
+        lcd.bars(n);
+        Serial.printf("LCDTEST %u bandes : mode=%u hz=%lu\n", n, m == SPI_MODE3 ? 3 : 0, (unsigned long)hz);
+        delay(3000);
+      }
+  }
+#endif
+  lcd.begin();
   idle.begin(millis());
 
   prefs.begin("claudy", false);
@@ -529,6 +551,17 @@ void loop() {
       notes.update(now);
       onNoteChanged(now);
     }
+  }
+
+  // Écran réel : 30 images/s. Endormi : pas d'accessoire (ADR-030).
+  static unsigned long last_lcd = 0;
+  if (now - last_lcd >= 33) {
+    last_lcd = now;
+    ActiveProp shown[4];
+    uint8_t n = awake ? props.collect(now, shown, 4) : 0;
+    const Note &cur = notes.current();
+    bool show = shown_ref != 0 && cur.valid && cur.ref == shown_ref;
+    lcd.draw(pose, features, bob, shown, n, show ? cur.text : "", show && cur.act);
   }
 
 #ifdef SCREEN_MIRROR

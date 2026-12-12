@@ -69,6 +69,12 @@ Proposition, à vérifier sur la sérigraphie de la carte avant soudure. Elle é
 | BLK | GPIO3 | Libre, PWM pour la luminosité |
 | Bouton (ADR-023) | GPIO1 et GND | Libre ; le bouton BOOT (GPIO9) sert au test en attendant |
 
+Les broches SPI par défaut du framework Arduino sur ESP32-C3 sont bien SCK = GPIO4, MOSI = GPIO6, MISO = GPIO5, SS = GPIO7. Le pilote n'utilise pas MISO, ce qui laisse GPIO5 libre pour DC.
+
+Le pilote ([firmware/src/display.h](../../firmware/src/display.h)) est réglé par défaut pour ce câblage, sans BLK : le rétroéclairage reste à fond tant que BLK n'est pas relié. Pour piloter BLK, ajouter `-DLCD_BLK=3` dans `platformio.ini`.
+
+**CS et RES ne doivent jamais rester en l'air.** Une broche flottante capte le bruit : l'écran se désélectionne ou se réinitialise au hasard. Symptômes observés au premier montage : une seule image affichée puis figée, ou écran noir. Si l'on veut économiser ces deux fils, CS va à GND (SPI en mode 3, `-DLCD_CS=-1 -DLCD_SPI_MODE=SPI_MODE3`) et RES à 3.3 (`-DLCD_RST=-1`). Ce montage reste fragile : un seul front parasite décale l'écran jusqu'à la prochaine coupure d'alimentation.
+
 ## 6. À mesurer sur le module réel
 
 - Vitesse SPI maximale stable (pour la cadence d'affichage, ARCHITECTURE.md §3.5).
