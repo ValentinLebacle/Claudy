@@ -6,6 +6,7 @@
 #include <Arduino.h>
 #include <SPI.h>
 
+#include "anims.h"  // PROP_FLAMES (overdrive.h)
 #include "font.h"
 #include "pose.h"
 #include "props.h"
@@ -184,6 +185,39 @@ class Display {
     }
   }
 
+  // Flammes du PC à fond (ADR-041), recalculées à chaque image : elles ondulent, leur hauteur
+  // vacille et des braises s'en échappent. (Le simulateur garde la forme fixe S_FLAMES.)
+  void drawFlames(float ox, float oy) {
+    float t = (float)millis();
+    flame(40 + ox, 21 + oy, 17, 5.0f, 0.0f, t, 0.0f);   // grande, au centre
+    flame(19 + ox, 22 + oy, 12, 3.5f, -1.0f, t, 1.7f);  // petites, penchées vers l'extérieur
+    flame(61 + ox, 22 + oy, 12, 3.5f, 1.0f, t, 3.1f);
+  }
+  // Bruit lisse dans [-1, 1] : trois sinus de fréquences non multiples.
+  static float wob(float t, float ph) {
+    return 0.5f * sinf(t * 0.017f + ph) + 0.3f * sinf(t * 0.031f + ph * 2.3f) + 0.2f * sinf(t * 0.057f + ph * 3.7f);
+  }
+  void flame(float cx, float base, float H, float W, float lean, float t, float ph) {
+    float h = H * (0.82f + 0.18f * wob(t, ph));
+    tongue(cx, base, h, W, lean, t, ph, 1);
+    tongue(cx, base, h * (0.5f + 0.1f * wob(t, ph + 5)), W * 0.45f, lean, t, ph + 0.8f, 0);  // cœur creux
+    for (int i = 0; i < 2; i++) {  // braises : partent de la pointe et montent en zigzag
+      float k = fmodf(t + i * 450.0f + ph * 1000.0f, 900.0f) / 900.0f;
+      float y = base - h - k * 8.0f;
+      float x = cx + lean * 4.0f + sinf(k * 7.0f + ph + i) * 2.0f;
+      if (y > 0) set(lroundf(x), lroundf(y));
+    }
+  }
+  // Langue de flamme : large en bas, pointue en haut, qui ondule de plus en plus vers la pointe.
+  void tongue(float cx, float base, float h, float W, float lean, float t, float ph, uint8_t v) {
+    for (int i = 0; i <= (int)h; i++) {
+      float u = i / h;
+      float hw = W * (u < 0.25f ? 0.75f + u : 1.0f) * powf(1.0f - u, 0.7f);
+      float x = cx + sinf(t * 0.011f + u * 3.5f + ph) * 2.0f * u + lean * u * u * 4.0f;
+      if (hw > 0.25f) rect(x - hw, base - i, 2 * hw, 1, v);
+    }
+  }
+
   // Note (ADR-022, ADR-026) : bandeau sous le visage, 2 lignes de 20 caractères centrées.
   // `|` force un retour à la ligne ; sinon une ligne trop longue est coupée à 20.
   void drawNote(const char *text, bool act) {
@@ -214,6 +248,7 @@ class Display {
   }
 
   void drawProp(const ActiveProp &a, float offsetY) {
+    if (a.id == PROP_FLAMES) return drawFlames(a.x, a.y + offsetY);
     const PropDef *def = findProp(a.id);
     if (!def) return;
     float ox = a.x, oy = a.y + (def->face ? offsetY : 0);

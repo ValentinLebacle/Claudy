@@ -41,15 +41,12 @@ static const ReactionKey K_OVERDRIVE[] = {
 #undef OD_SHAKE
 #undef OD_POSE
 
-// Les flammes jaillissent (montent de 4 px), puis vacillent d'un pixel toutes les 120 ms ;
-// le costume prend le relais à 2900 ms.
-#define OD_FLICK(t) {PROP_FLAMES, (t), (t) + 120, 0, -1, 0, -1}, {PROP_FLAMES, (t) + 120, (t) + 240, 0, 0, 0, 0}
+// Les flammes jaillissent (montent de 4 px) ; l'écran les fait ensuite vaciller lui-même
+// (display.h, drawFlames), et le costume prend le relais à 2900 ms.
 static const PropTrack T_OVERDRIVE[] = {
     {PROP_FLAMES, 200, 500, 0, 4, 0, 0},
-    OD_FLICK(500), OD_FLICK(740), OD_FLICK(980), OD_FLICK(1220), OD_FLICK(1460),
-    OD_FLICK(1700), OD_FLICK(1940), OD_FLICK(2180), OD_FLICK(2420), OD_FLICK(2660),
+    {PROP_FLAMES, 500, 2900, 0, 0, 0, 0},
 };
-#undef OD_FLICK
 
 inline const AnimDef *findAnimOverdrive(uint8_t id) {
   static const AnimDef def = ANIM_DEF_PROPS(K_OVERDRIVE, T_OVERDRIVE, PROP_FLAMES, 2900,
