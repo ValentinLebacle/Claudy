@@ -10,8 +10,7 @@
 id: genz
 version: 0.1.0
 api: 1
-# Tests : BOOOORING après 5 s de frappe continue au lieu de 45 s (retirer "-long", "5s" ensuite).
-command: ["./genz.exe", "-long", "5s"]
+command: ["./genz.exe"]
 events: []
 listens: []
 permissions: [windows, keyboard]

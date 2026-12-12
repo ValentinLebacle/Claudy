@@ -740,5 +740,5 @@ Une source qui ne répond pas est désactivée et signalée une fois dans le jou
   - Rendu (`display.h`, `drawMarquee`) : tout l'écran en ambre, le texte en creux avec la police 3×5 agrandie ×13 (une lettre = 39 × 65 pixels de grille, soit 117 × 195 pixels réels, presque toute la hauteur), qui défile de droite à gauche à 120 pixels de grille par seconde, en boucle tant que la note dure. « BOOOORING » traverse l'écran en 4,6 s. (Premier essai : bande de 31 pixels au milieu et police ×3, jugée trop petite par l'utilisateur.) Le visage et les accessoires sont cachés ; `|` est lu comme un espace.
   - Rien à changer au protocole : c'est une animation comme les autres pour le cœur et les connecteurs (`anim: "marquee"`).
 - **Conséquences** :
-  - Mode Gen Z : BOOOORING utilise le bandeau. Pour les tests, `plugin.yaml` passe `-long 5s` (5 s de frappe continue au lieu de 45 s), à retirer ensuite.
+  - Mode Gen Z : BOOOORING utilise le bandeau (testé avec `-long 5s`, revenu ensuite à 45 s).
   - Le simulateur web ne connaît pas encore ce mode : il affiche la note dans le bandeau du bas.
