@@ -20,6 +20,11 @@ enum AnimId : uint8_t {
   ANIM_COUNT
 };
 
+// Bandeau plein écran (ADR-043) : le texte de la note défile en grosses lettres et cache
+// le visage tant que la note est affichée. Pas d'entrée dans la table : rien à jouer,
+// c'est l'écran qui le dessine (display.h, drawMarquee).
+static const uint8_t ANIM_MARQUEE = 13;
+
 static const ReactionKey K_ACK[] = {
     {80, Pose{0.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f}},
     {200, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f}},
@@ -151,28 +156,27 @@ static const PropTrack T_FIRST_WAKE[] = {
     {PROP_SPARKLES, 5200, 5500, 0, 0, 0, 0},  {PROP_SPARKLES, 5650, 5950, 1, -1, 1, -1},
     {PROP_SPARKLES, 6100, 6400, 0, 0, 0, 0},
 };
-// « 67 » (mode Gen Z, ADR-036), environ 2,7 s : deux mains sous le visage montent
-// et descendent en alternance (le geste « six-seven »), Claudy sourit et regarde
-// la main qui monte. Pas de costume : le texte « 67 » reste avec la note.
+// « 67 » (mode Gen Z, ADR-036), 4,8 s (la note dure 5 s) : deux grandes mains de chaque
+// côté du visage montent et descendent en opposition, 300 ms par mouvement ; Claudy
+// sourit et regarde la main qui monte.
+#define SS_LOOK(t) {(t), Pose{1.0f, -0.6f, 0.0f, 0.0f, 0.6f, 0.0f}}, {(t) + 300, Pose{1.0f, 0.6f, 0.0f, 0.0f, 0.6f, 0.0f}}
 static const ReactionKey K_SIXSEVEN[] = {
-    {150, Pose{1.0f, -0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
-    {450, Pose{1.0f, 0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
-    {750, Pose{1.0f, -0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
-    {1050, Pose{1.0f, 0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
-    {1350, Pose{1.0f, -0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
-    {1650, Pose{1.0f, 0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
-    {1950, Pose{1.0f, -0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
-    {2250, Pose{1.0f, 0.8f, 0.5f, 0.0f, 0.5f, 0.0f}},
-    {2700, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f}},
+    SS_LOOK(150), SS_LOOK(750), SS_LOOK(1350), SS_LOOK(1950),
+    SS_LOOK(2550), SS_LOOK(3150), SS_LOOK(3750), SS_LOOK(4350),
+    {4800, Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f}},
 };
-// Un temps de 600 ms : la main gauche (x 4) monte pendant que la droite (x 67)
-// descend, puis l'inverse. Haut : y 50, bas : y 60.
-#define HAND_BEAT(t)                                   \
-  {PROP_HAND, (t), (t) + 300, 4, 60, 4, 50},           \
-  {PROP_HAND, (t), (t) + 300, 67, 50, 67, 60},         \
-  {PROP_HAND, (t) + 300, (t) + 600, 4, 50, 4, 60},     \
-  {PROP_HAND, (t) + 300, (t) + 600, 67, 60, 67, 50}
-static const PropTrack T_SIXSEVEN[] = {HAND_BEAT(0), HAND_BEAT(600), HAND_BEAT(1200), HAND_BEAT(1800)};
+#undef SS_LOOK
+// Main gauche à x 1, droite à x 66 (hors des yeux, x 18 à 62) ; haut y 30, bas y 46
+// (le bandeau de texte commence à y 63). Une main monte pendant que l'autre descend.
+#define HAND_BEAT(t)                               \
+  {PROP_HAND, (t), (t) + 300, 1, 46, 1, 30},       \
+  {PROP_HAND, (t), (t) + 300, 66, 30, 66, 46},     \
+  {PROP_HAND, (t) + 300, (t) + 600, 1, 30, 1, 46}, \
+  {PROP_HAND, (t) + 300, (t) + 600, 66, 46, 66, 30}
+static const PropTrack T_SIXSEVEN[] = {
+    HAND_BEAT(0),    HAND_BEAT(600),  HAND_BEAT(1200), HAND_BEAT(1800),
+    HAND_BEAT(2400), HAND_BEAT(3000), HAND_BEAT(3600), HAND_BEAT(4200),
+};
 #undef HAND_BEAT
 
 struct AnimDef {

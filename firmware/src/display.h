@@ -84,9 +84,15 @@ class Display {
 
   // Une image complète : fond, visage, accessoires, note, puis envoi agrandi ×3.
   // text : texte de la note affichée ("" = aucune), act : note actionnable.
+  // marqueeMs >= 0 : bandeau plein écran à la place de tout le reste, depuis marqueeMs ms.
   void draw(const Pose &p, uint8_t features, float offsetY, const ActiveProp *props, uint8_t nProps,
-            const char *text, bool act) {
+            const char *text, bool act, long marqueeMs = -1) {
     memset(grid_, 0, sizeof(grid_));
+    if (marqueeMs >= 0) {
+      drawMarquee(text, marqueeMs);
+      flush();
+      return;
+    }
     drawFace(p, features, offsetY);
     for (uint8_t i = 0; i < nProps; i++) drawProp(props[i], offsetY);
     drawNote(text, act);
@@ -215,6 +221,24 @@ class Display {
       float hw = W * (u < 0.25f ? 0.75f + u : 1.0f) * powf(1.0f - u, 0.7f);
       float x = cx + sinf(t * 0.011f + u * 3.5f + ph) * 2.0f * u + lean * u * u * 4.0f;
       if (hw > 0.25f) rect(x - hw, base - i, 2 * hw, 1, v);
+    }
+  }
+
+  // Bandeau plein écran (ADR-043) : tout l'écran en ambre, le texte en creux, police ×13
+  // (une lettre = 39 × 65 pixels de grille, presque toute la hauteur), de droite à gauche
+  // à 120 pixels de grille par seconde, en boucle. « BOOOORING » traverse l'écran en 4,6 s.
+  void drawMarquee(const char *text, long ms) {
+    const int S = 13, Y = (G - 5 * S) / 2;
+    rect(0, 0, G, G);
+    int len = strlen(text);
+    int w = len * 4 * S;
+    int x = G - (int)fmodf(ms * 0.12f, (float)(G + w));
+    for (int k = 0; k < len; k++, x += 4 * S) {
+      if (x > G || x + 3 * S < 0) continue;
+      uint16_t g = FONT3X5[(text[k] >= 32 && text[k] <= 126 && text[k] != '|' ? text[k] : ' ') - 32];
+      for (int r = 0; r < 5; r++)
+        for (int c = 0; c < 3; c++)
+          if (g & (1 << (14 - r * 3 - c))) rect(x + c * S, Y + r * S, S, S, 0);
     }
   }
 

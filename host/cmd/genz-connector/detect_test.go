@@ -28,7 +28,7 @@ func TestDetector(t *testing.T) {
 		{"qu oi", ""},
 		{"67", win67},
 		{"a 67", win67},
-		{"1967", ""},
+		{"1967", win67},
 		{"6 7", ""},
 		{"bonjour", ""},
 	} {
@@ -63,7 +63,8 @@ func TestDetector(t *testing.T) {
 
 	// Délai minimum entre deux clins d'œil.
 	d = newD()
-	if !d.allow(t0) || d.allow(t0.Add(time.Minute)) || !d.allow(t0.Add(3*time.Minute)) {
+	if !d.allow(winkFeur, t0) || d.allow(winkFeur, t0.Add(time.Minute)) || !d.allow(winkFeur, t0.Add(3*time.Minute)) ||
+		!d.allow(win67, t0.Add(3*time.Minute+time.Second)) {
 		t.Error("délai minimum non respecté")
 	}
 }

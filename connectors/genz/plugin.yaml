@@ -3,12 +3,15 @@
 # qui passe à 67 % → le geste « 67 ». Au moins 2 min entre deux clins d'œil.
 # Crochet clavier global : seules les 4 dernières touches sont gardées en mémoire,
 # rien n'est enregistré, journalisé ni envoyé hors du PC.
-# Réglages (options de la commande) : -long 45s, -gap 2s, -cooldown 2m, -seconds 5.
+# Éteint au démarrage : Ctrl+Alt+Maj+G l'allume ou l'éteint (note « GEN Z ON / OFF »).
+# Éteint, le crochet clavier est retiré : rien n'écoute le clavier.
+# Réglages (options de la commande) : -on (démarrer allumé), -long 45s, -gap 2s, -cooldown 2m, -seconds 5.
 # Construire : depuis host/, `go build -o ../connectors/genz/genz.exe ./cmd/genz-connector`
 id: genz
 version: 0.1.0
 api: 1
-command: ["./genz.exe"]
+# Tests : BOOOORING après 5 s de frappe continue au lieu de 45 s (retirer "-long", "5s" ensuite).
+command: ["./genz.exe", "-long", "5s"]
 events: []
 listens: []
 permissions: [windows, keyboard]

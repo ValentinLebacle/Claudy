@@ -108,15 +108,16 @@ static const Shape S_SPARKLES[] = {
     SPARK(10, 12), SPARK(70, 9), SPARK(40, 5), SPARK(6, 42), SPARK(74, 38),
 };
 #undef SPARK
-// Main ouverte de 9 × 11 (geste « 67 », ADR-036) : quatre doigts, paume, poignet.
+// Main ouverte de 13 × 15 (geste « 67 », ADR-036), paume face à nous : quatre doigts
+// de 2 pixels séparés d'un vide, paume, pouce sur le côté, poignet.
 static const Shape S_HAND[] = {
-    {SH_RECT, 1, 1, 1, 4},  // doigts, le majeur et l'annulaire plus hauts
-    {SH_RECT, 3, 0, 1, 5},
-    {SH_RECT, 5, 0, 1, 5},
-    {SH_RECT, 7, 1, 1, 4},
-    {SH_RECT, 1, 5, 7, 4},  // paume
-    {SH_LINE, 0, 7, -1, -2},  // pouce
-    {SH_RECT, 3, 9, 3, 2},  // poignet
+    {SH_RECT, 0, 2, 2, 5},   // auriculaire
+    {SH_RECT, 3, 0, 2, 7},   // annulaire
+    {SH_RECT, 6, 0, 2, 7},   // majeur
+    {SH_RECT, 9, 1, 2, 6},   // index
+    {SH_RECT, 0, 7, 11, 5},  // paume
+    {SH_RECT, 11, 6, 2, 4},  // pouce
+    {SH_RECT, 3, 12, 5, 3},  // poignet
 };
 
 #define PROP_DEF(s, face) {s, (uint8_t)(sizeof(s) / sizeof(s[0])), face}

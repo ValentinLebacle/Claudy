@@ -24,6 +24,7 @@ var Anims = map[string]int{
 	"pilot":     5,  // avion dans la zone : avion qui traverse + casquette d'aviateur (ADR-030)
 	"incognito": 6,  // fenêtre de navigation privée : chapeau, lunettes, moustache (ADR-033)
 	"overdrive": 12, // PC à fond : Claudy tremble, flammes sur la tête (ADR-041)
+	"marquee":   13, // bandeau plein écran, le texte défile en grosses lettres (ADR-043)
 	"sixseven":  8,  // mode Gen Z : « 67 » tapé ou batterie à 67 %, le geste des deux mains (ADR-036)
 }
 

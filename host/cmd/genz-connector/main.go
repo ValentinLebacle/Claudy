@@ -3,6 +3,9 @@
 //   - frappe continue pendant longtemps → BOOOORING ;
 //   - « 67 » tapé, ou batterie qui passe à 67 % (portable seulement) → le geste « 67 ».
 //
+// Éteint au démarrage : Ctrl+Alt+Maj+G l'allume ou l'éteint (option -on pour démarrer allumé).
+// Éteint, le crochet clavier est retiré : rien n'écoute le clavier.
+//
 // Confidentialité : crochet clavier global de Windows, mais seules les 4 dernières
 // touches et deux heures sont gardées en mémoire (voir detect.go). Rien n'est
 // enregistré, journalisé ni envoyé hors du PC ; les touches tapées dans un champ
@@ -18,6 +21,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unsafe"
@@ -53,6 +57,8 @@ func send(m message) {
 var (
 	user32          = windows.NewLazySystemDLL("user32.dll")
 	procSetHook     = user32.NewProc("SetWindowsHookExW")
+	procUnhook      = user32.NewProc("UnhookWindowsHookEx")
+	procRegHotKey   = user32.NewProc("RegisterHotKey")
 	procCallNext    = user32.NewProc("CallNextHookEx")
 	procGetMessage  = user32.NewProc("GetMessageW")
 	procGetWindowLW = user32.NewProc("GetWindowLongW")
@@ -65,12 +71,18 @@ const (
 	wmKeyDown    = 0x100
 	wmSysKeyDown = 0x104
 	esPassword   = 0x20
+	wmHotKey     = 0x312
+	// Ctrl+Alt+Maj+G : même famille que Ctrl+Alt+Maj+F (sortie d'usine, ADR-035).
+	hotMods = 0x2 | 0x1 | 0x4 | 0x4000 // MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT
+	hotKey  = 'G'
 )
 
-// hookKeyboard pose le crochet clavier global et envoie le code de chaque touche
-// appuyée sur `keys`, sans attendre (une touche est perdue si la boucle est en retard).
-// Ne revient pas : la boucle de messages doit tourner sur le fil du crochet.
-func hookKeyboard(keys chan<- uint32) {
+// keyboardLoop gère le raccourci Ctrl+Alt+Maj+G et, quand le mode est allumé, le
+// crochet clavier global : chaque touche appuyée part sur `keys`, sans attendre (une
+// touche est perdue si la boucle est en retard). Chaque bascule envoie le nouvel état
+// sur `toggled`. Ne revient pas : crochet, raccourci et boucle de messages doivent
+// vivre sur le même fil.
+func keyboardLoop(keys chan<- uint32, toggled chan<- bool, on bool) {
 	runtime.LockOSThread()
 	cb := syscall.NewCallback(func(code, wparam uintptr, lparam *uint32) uintptr { // lparam : KBDLLHOOKSTRUCT, vkCode en tête
 		if int32(code) == 0 && (wparam == wmKeyDown || wparam == wmSysKeyDown) {
@@ -82,15 +94,33 @@ func hookKeyboard(keys chan<- uint32) {
 		r, _, _ := procCallNext.Call(0, code, wparam, uintptr(unsafe.Pointer(lparam)))
 		return r
 	})
-	h, _, err := procSetHook.Call(whKeyboardLL, cb, 0, 0)
-	if h == 0 {
-		logf.Printf("crochet clavier impossible : %v", err)
-		return
+	var hook uintptr
+	setOn := func(v bool) bool {
+		if v && hook == 0 {
+			h, _, err := procSetHook.Call(whKeyboardLL, cb, 0, 0)
+			if h == 0 {
+				logf.Printf("crochet clavier impossible : %v", err)
+				return false
+			}
+			hook = h
+		} else if !v && hook != 0 {
+			procUnhook.Call(hook)
+			hook = 0
+		}
+		return v
 	}
-	var msg [64]byte // MSG, jamais lu
+	on = setOn(on)
+	if r, _, err := procRegHotKey.Call(0, 1, hotMods, hotKey); r == 0 {
+		logf.Printf("raccourci Ctrl+Alt+Maj+G indisponible (déjà pris ?) : %v", err)
+	}
+	var msg [64]byte // MSG : hwnd (8 octets), puis le numéro du message
 	for {
 		if r, _, _ := procGetMessage.Call(uintptr(unsafe.Pointer(&msg[0])), 0, 0, 0); int32(r) <= 0 {
 			return
+		}
+		if *(*uint32)(unsafe.Pointer(&msg[8])) == wmHotKey {
+			on = setOn(!on)
+			toggled <- on
 		}
 	}
 }
@@ -150,24 +180,28 @@ func main() {
 	long := flag.Duration("long", 45*time.Second, "durée de frappe continue pour BOOOORING")
 	cooldown := flag.Duration("cooldown", 2*time.Minute, "délai minimum entre deux clins d'œil")
 	wink := flag.Int("seconds", 5, "durée d'un clin d'œil, en secondes")
+	startOn := flag.Bool("on", false, "démarrer allumé (sinon : Ctrl+Alt+Maj+G)")
 	flag.Parse()
 
 	const key = "genz"
 	prio := 20 // comme l'incognito : sous les avions (30)
 	ttl := min(max(*wink, 1), 600)
-	anims := map[string]string{winkFeur: "joy", winkBoring: "", win67: "sixseven"}
+	anims := map[string]string{winkFeur: "joy", winkBoring: "marquee", win67: "sixseven"}
 
 	start := make(chan struct{})
 	go func() {
 		<-start
 		keys := make(chan uint32, 64)
+		toggled := make(chan bool)
 		bat67 := make(chan struct{}, 1)
-		go hookKeyboard(keys)
+		var enabled atomic.Bool
+		enabled.Store(*startOn)
+		go keyboardLoop(keys, toggled, *startOn)
 		go func() {
 			prev := batteryPercent()
 			for range time.Tick(time.Minute) {
 				p := batteryPercent()
-				if p == 67 && prev != 67 {
+				if p == 67 && prev != 67 && enabled.Load() {
 					bat67 <- struct{}{}
 				}
 				prev = p
@@ -178,6 +212,9 @@ func main() {
 			w := ""
 			select {
 			case vk := <-keys:
+				if !enabled.Load() {
+					continue // touche restée en file après l'extinction
+				}
 				if passwordFocus() {
 					d.forget()
 					continue
@@ -187,8 +224,19 @@ func main() {
 				}
 			case <-bat67:
 				w = win67
+			case on := <-toggled:
+				enabled.Store(on)
+				d.forget()
+				d.lastWink = time.Time{} // allumé : le premier clin d'œil part tout de suite
+				logf.Printf("mode Gen Z %s", map[bool]string{true: "allumé", false: "éteint"}[on])
+				note := message{Type: "notify", Key: key, Text: "GEN Z OFF", TTL: 3, Priority: &prio}
+				if on {
+					note.Anim, note.Text = "joy", "GEN Z ON"
+				}
+				send(note) // la bascule ne compte pas dans le délai entre deux clins d'œil
+				continue
 			}
-			if w != "" && d.allow(time.Now()) {
+			if w != "" && d.allow(w, time.Now()) {
 				send(message{Type: "notify", Key: key, Anim: anims[w], Text: w, TTL: ttl, Priority: &prio})
 			}
 		}

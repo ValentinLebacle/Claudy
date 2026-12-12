@@ -278,7 +278,8 @@ static void handleNote(const String &args, unsigned long now) {
   n.text[MAX_TEXT] = '\0';
 
   // Animation inconnue : on répond l'erreur, mais le texte est affiché quand même.
-  bool known = (anim == 0) || findAnim((uint8_t)anim) != nullptr;
+  // Le bandeau plein écran (ADR-043) n'est pas dans la table : c'est l'écran qui le dessine.
+  bool known = (anim == 0) || anim == ANIM_MARQUEE || findAnim((uint8_t)anim) != nullptr;
   n.anim = known ? (uint8_t)anim : 0;
 
   if (notes.push(n)) onNoteChanged(now);
@@ -561,7 +562,8 @@ void loop() {
     uint8_t n = awake ? props.collect(now, shown, 4) : 0;
     const Note &cur = notes.current();
     bool show = shown_ref != 0 && cur.valid && cur.ref == shown_ref;
-    lcd.draw(pose, features, bob, shown, n, show ? cur.text : "", show && cur.act);
+    long marquee = (show && cur.anim == ANIM_MARQUEE) ? (long)(now - shown_at) : -1;
+    lcd.draw(pose, features, bob, shown, n, show ? cur.text : "", show && cur.act, marquee);
   }
 
 #ifdef SCREEN_MIRROR

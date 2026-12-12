@@ -56,7 +56,8 @@ des yeux, met sa casquette et affiche l'indicatif. Un appui ouvre le suivi du vo
   quand la charge redescend. Le seuil
   est appris sur l'usage habituel du PC (`profile.json`), 15 min au moins entre deux
   réactions. Mesures Windows natives, rien ne sort du PC. Test : `pcstats.exe -once`.
-- **Mode Gen Z** (`connectors/genz`) : clins d'œil de 5 s selon ce qui est tapé :
+- **Mode Gen Z** (`connectors/genz`), éteint par défaut, **Ctrl+Alt+Maj+G** pour l'allumer
+  ou l'éteindre : clins d'œil de 5 s selon ce qui est tapé :
   « quoi » → **FEUR**, 45 s de frappe continue → **BOOOORING**, « 67 » tapé ou batterie
   qui passe à 67 % → Claudy fait le geste « 67 » des deux mains. Au moins 2 min entre
   deux clins d'œil. Crochet clavier global, mais seules les 4 dernières touches sont

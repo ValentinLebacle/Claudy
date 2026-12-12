@@ -63,6 +63,7 @@ Règles :
 | ADR-033 | Connecteur incognito : déguisement pendant la navigation privée | Accepté |
 | ADR-034 | Animations hybrides : intégrées au firmware + fournies par les plugins | Accepté (direction), à concevoir |
 | ADR-036 | Connecteur « mode Gen Z » : FEUR, BOOOORING et « 67 » | Accepté |
+| ADR-043 | Bandeau plein écran : texte qui défile en grosses lettres | Accepté |
 
 ---
 
@@ -709,15 +710,16 @@ Une source qui ne répond pas est désactivée et signalée une fois dans le jou
 - **Contexte** : trois clins d'œil courts, dans l'esprit de l'incognito (ADR-033) : « quoi » tapé → « FEUR » ; un très long message tapé → « BOOOORING » ; « 67 » tapé ou batterie à 67 % → Claudy fait un « 67 ». Il faut écouter le clavier de tout le PC, donc la confidentialité passe avant tout.
 - **Décision** :
   - **Connecteur** `connectors/genz` (source `host/cmd/genz-connector`), séparé du cœur.
+  - **Activation sur commande** (2026-12-12, demande de l'utilisateur : « pour pas que ce soit relou ») : le mode est **éteint au démarrage**. Le raccourci global **Ctrl+Alt+Maj+G** (`RegisterHotKey`, même famille que Ctrl+Alt+Maj+F de l'ADR-035) l'allume ou l'éteint, avec une note de 3 s « GEN Z ON » (animation `joy`) ou « GEN Z OFF ». Éteint, le crochet clavier est **retiré** (`UnhookWindowsHookEx`) et la batterie à 67 % ne déclenche rien. L'état n'est pas mémorisé : chaque démarrage repart éteint, sauf avec l'option `-on`. La bascule ne compte pas dans le délai de 2 min.
   - **Clavier** : crochet clavier global de Windows (`SetWindowsHookExW`, `WH_KEYBOARD_LL`). Seuls les appuis comptent (pas les relâchements). Le rappel du crochet ne fait que transmettre la touche (code de touche virtuelle, sans texte) à la boucle de détection, sans attendre, puis rend la main à Windows.
   - **« quoi » → FEUR** : les 4 dernières lettres valent `quoi` (majuscules ou non). « pourquoi » déclenche aussi, c'est voulu. Toute autre touche (espace, chiffre, effacement, raccourci avec Ctrl ou Alt) compte comme un séparateur ; Maj seule est ignorée. Lettres lues par code de touche virtuelle, qui suit la disposition du clavier (AZERTY compris).
-  - **« 67 »** : les touches 6 puis 7 (rangée du haut, avec ou sans Maj, ou pavé numérique), la touche d'avant n'étant pas un chiffre (« 1967 » ne déclenche pas). Limite : en AZERTY sans Maj, ces touches donnent « -è », qui déclenche aussi ; lire le caractère produit (`ToUnicodeEx`) perturberait les touches mortes de l'utilisateur, d'où ce choix.
+  - **« 67 »** : les touches 6 puis 7 (rangée du haut, avec ou sans Maj, ou pavé numérique), **à chaque fois**, même dans « 1967 », et sans compter dans le délai de 2 min (demande de l'utilisateur, 2026-12-12). Limite : en AZERTY sans Maj, ces touches donnent « -è », qui déclenche aussi ; lire le caractère produit (`ToUnicodeEx`) perturberait les touches mortes de l'utilisateur, d'où ce choix.
   - **« Message trop long » → BOOOORING** : frappe continue pendant **45 s** (`-long`), une pause de plus de **2 s** (`-gap`) entre deux touches remettant le compteur à zéro. Une fois déclenché, le compteur repart de zéro.
   - **Batterie à 67 %** : `GetSystemPowerStatus` toutes les 60 s. Déclenche quand le pourcentage **passe** à 67 (pas en restant à 67). Sur un PC fixe (pas de batterie système, ou état inconnu), ce déclencheur est sans effet.
   - **Rendu** : notes sans bouton (non actionnables), priorité 20 (sous les avions), **5 s** (`-seconds`) :
     - FEUR : animation `joy` + texte `FEUR` ;
-    - BOOOORING : texte seul `BOOOORING` (pas d'animation dédiée) ;
-    - 67 : animation dédiée `sixseven` = **8** + texte `67` : deux mains montent et descendent en alternance sous le visage (le geste « six-seven », environ 2,4 s), Claudy regarde de l'une à l'autre. Accessoire `PROP_HAND` (petite main ouverte, fixe dans l'écran).
+    - BOOOORING : `BOOOORING` en bandeau plein écran qui défile (ADR-043) ;
+    - 67 : animation dédiée `sixseven` = **8** + texte `67` : deux grandes mains, de chaque côté du visage, montent et descendent en opposition pendant 4,8 s (300 ms par mouvement), Claudy sourit et regarde la main qui monte. Accessoire `PROP_HAND` (main ouverte de 13 × 15, fixe dans l'écran).
   - **Fréquence** : au moins **2 min** (`-cooldown`) entre deux clins d'œil, tous déclencheurs confondus. Un clin d'œil pendant ce délai est perdu, pas mis en attente.
   - **Confidentialité, noir sur blanc** :
     - Le connecteur ne garde en mémoire que les **4 dernières touches** (sous forme de lettre, chiffre ou séparateur), l'**heure de la dernière touche** et l'**heure de début de la frappe continue**. Rien d'autre : ni texte, ni historique, ni fenêtre, ni application.
@@ -729,3 +731,14 @@ Une source qui ne répond pas est désactivée et signalée une fois dans le jou
   - Les seuils (45 s, 2 s, 2 min, 5 s) sont des options du connecteur, à régler à l'usage.
   - Un antivirus peut signaler un programme qui pose un crochet clavier global : le code source est dans le dépôt, à construire soi-même.
 
+## ADR-043 — Bandeau plein écran : texte qui défile en grosses lettres
+
+- **Statut** : Accepté (2026-12-12, demande de l'utilisateur : « un bandeau qui prend tout l'écran pour faire défiler un texte »).
+- **Contexte** : le bandeau du bas (ADR-022) suffit pour une information, pas pour un clin d'œil qui doit se voir de loin, comme « BOOOORING » du mode Gen Z (ADR-036).
+- **Décision** :
+  - Nouvelle animation `marquee` = **13** (7 à 12 sont pris ou réservés par d'autres branches). Une note qui la demande n'est pas affichée dans le bandeau du bas : tant qu'elle est visible, l'écran entier lui appartient.
+  - Rendu (`display.h`, `drawMarquee`) : tout l'écran en ambre, le texte en creux avec la police 3×5 agrandie ×13 (une lettre = 39 × 65 pixels de grille, soit 117 × 195 pixels réels, presque toute la hauteur), qui défile de droite à gauche à 120 pixels de grille par seconde, en boucle tant que la note dure. « BOOOORING » traverse l'écran en 4,6 s. (Premier essai : bande de 31 pixels au milieu et police ×3, jugée trop petite par l'utilisateur.) Le visage et les accessoires sont cachés ; `|` est lu comme un espace.
+  - Rien à changer au protocole : c'est une animation comme les autres pour le cœur et les connecteurs (`anim: "marquee"`).
+- **Conséquences** :
+  - Mode Gen Z : BOOOORING utilise le bandeau. Pour les tests, `plugin.yaml` passe `-long 5s` (5 s de frappe continue au lieu de 45 s), à retirer ensuite.
+  - Le simulateur web ne connaît pas encore ce mode : il affiche la note dans le bandeau du bas.
