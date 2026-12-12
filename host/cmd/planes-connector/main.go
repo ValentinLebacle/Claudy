@@ -519,15 +519,17 @@ func untilTomorrow(now time.Time) time.Duration {
 
 // runFake simule le passage d'un avion (test sans requête réseau). Indicatif et
 // adresse ICAO d'un vol réel (EZY24PA, 406319) pour que le lien de suivi mène
-// à une vraie page ; type et immatriculation inconnus, donc non affichés.
+// à une vraie page. Type plausible (A320, flotte easyJet) pour tester son affichage ;
+// immatriculation inconnue.
 func runFake(c *Config, s *state) {
 	z := c.Zones[0]
 	flight := "EZY24PA "
+	typ := "A320"
 	const hex = "406319"
 	for {
 		time.Sleep(5 * time.Second)
 		lat, lon := z.Lat, z.Lon
-		ac := aircraft{Hex: hex, Flight: &flight, Lat: &lat, Lon: &lon, AltBaro: json.RawMessage("3500")}
+		ac := aircraft{Hex: hex, Flight: &flight, Type: &typ, Lat: &lat, Lon: &lon, AltBaro: json.RawMessage("3500")}
 		s.mu.Lock()
 		s.inside[hex] = tracked{ac: ac, zone: z}
 		s.shownAt[hex] = time.Now()
