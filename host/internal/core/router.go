@@ -21,8 +21,9 @@ var Anims = map[string]int{
 	"surprise":  2,
 	"alert":     3,
 	"joy":       4,
-	"pilot":     5, // avion dans la zone : avion qui traverse + casquette d'aviateur (ADR-030)
-	"incognito": 6, // fenêtre de navigation privée : chapeau, lunettes, moustache (ADR-033)
+	"pilot":     5,  // avion dans la zone : avion qui traverse + casquette d'aviateur (ADR-030)
+	"incognito": 6,  // fenêtre de navigation privée : chapeau, lunettes, moustache (ADR-033)
+	"overdrive": 12, // PC à fond : Claudy tremble, flammes sur la tête (ADR-041)
 }
 
 const (

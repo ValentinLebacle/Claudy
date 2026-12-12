@@ -110,7 +110,10 @@ static const Shape S_SPARKLES[] = {
 
 #define PROP_DEF(s, face) {s, (uint8_t)(sizeof(s) / sizeof(s[0])), face}
 
+inline const PropDef *findPropOverdrive(uint8_t id);  // overdrive.h (ADR-041)
+
 inline const PropDef *findProp(uint8_t id) {
+  if (const PropDef *p = findPropOverdrive(id)) return p;
   static const PropDef table[PROP_COUNT] = {
       {nullptr, 0, false},
       PROP_DEF(S_PILOT_CAP, true),

@@ -12,5 +12,6 @@ desktop.ini
 host/bin/
 *.exe
 
-# État local des connecteurs (compteur de requêtes du jour)
+# État local des connecteurs (compteur de requêtes du jour, profil d'usage)
 connectors/*/budget.json
+connectors/*/profile.json

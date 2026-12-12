@@ -40,6 +40,7 @@ des yeux, met sa casquette et affiche l'indicatif. Un appui ouvre le suivi du vo
 | | | |
 |:---:|:---:|:---:|
 | <img src="docs/images/plane.png" width="160"><br>**Avions** : un avion passe… | <img src="docs/images/pilot.png" width="160"><br>…casquette et indicatif ; le bouton ouvre le suivi | <img src="docs/images/incognito.png" width="160"><br>**Incognito** : clin d'œil de 20 s à l'ouverture d'une navigation privée |
+| <img src="docs/images/overdrive.png" width="160"><br>**Stats PC** : le PC est à fond, Claudy s'excite | | |
 
 - **Avions** (`connectors/planes`) : surveille une zone géographique avec les données
   publiques [adsb.lol](https://adsb.lol). Toutes altitudes, avions au sol ignorés.
@@ -48,6 +49,13 @@ des yeux, met sa casquette et affiche l'indicatif. Un appui ouvre le suivi du vo
 - **Incognito** (`connectors/incognito`) : détecte une fenêtre de navigation privée
   (Chrome, Edge, Firefox). Rien ne sort du PC, les titres des pages ne sont ni gardés
   ni journalisés.
+- **Stats PC** (`connectors/pcstats`) : CPU, GPU ou RAM au-dessus d'un seuil inhabituel
+  pour ce PC pendant 20 s → Claudy tremble, des flammes lui sortent de la tête et il
+  affiche la stat (« CPU 97 % ») pendant 60 s au plus ; si d'autres stats s'emballent,
+  elles s'ajoutent une par une et il repart de plus belle. Les flammes s'éteignent
+  quand la charge redescend. Le seuil
+  est appris sur l'usage habituel du PC (`profile.json`), 15 min au moins entre deux
+  réactions. Mesures Windows natives, rien ne sort du PC. Test : `pcstats.exe -once`.
 
 Les plugins sont des programmes séparés, ajoutés en déposant un dossier dans
 `connectors/`. Ils parlent au cœur en JSON, une ligne par message.
@@ -111,6 +119,7 @@ cd host
 go build -o bin/claudy.exe ./cmd/claudy
 go build -o ../connectors/planes/planes.exe ./cmd/planes-connector
 go build -o ../connectors/incognito/incognito.exe ./cmd/incognito-connector
+go build -o ../connectors/pcstats/pcstats.exe ./cmd/pcstats-connector
 ```
 
 **3. Lancer**, depuis la racine du dépôt :

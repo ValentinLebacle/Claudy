@@ -1,0 +1,14 @@
+# Connecteur stats PC (ADR-041) : CPU, GPU ou RAM à fond pendant 20 s, au-dessus d'un
+# seuil appris sur l'usage habituel de ce PC → Claudy s'excite (tremble, flammes sur
+# la tête) et affiche la stat (« CPU 97 % »), 60 s au plus. Une autre stat à fond pendant ce
+# temps s'ajoute à la note (« CPU 97 %|GPU 99 % »). Tout redescend → les flammes s'éteignent.
+# Rien ne sort du PC : mesures et profil (profile.json) restent ici.
+# Construire : depuis host/, `go build -o ../connectors/pcstats/pcstats.exe ./cmd/pcstats-connector`
+# Vérifier les mesures : `pcstats.exe -once`. Réglages facultatifs : config.yaml.
+id: pcstats
+version: 0.1.0
+api: 1
+command: ["./pcstats.exe"]
+events: []
+listens: [system.session.locked, system.session.unlocked, system.power.sleep, system.power.wake]
+permissions: []
