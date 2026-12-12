@@ -62,6 +62,7 @@ Règles :
 | ADR-032 | Mode chill après un long calme | Accepté |
 | ADR-033 | Connecteur incognito : déguisement pendant la navigation privée | Accepté |
 | ADR-034 | Animations hybrides : intégrées au firmware + fournies par les plugins | Accepté (direction), à concevoir |
+| ADR-036 | Connecteur « mode Gen Z » : FEUR, BOOOORING et « 67 » | Accepté |
 
 ---
 
@@ -699,3 +700,32 @@ Une source qui ne répond pas est désactivée et signalée une fois dans le jou
   - Sur un PC très chargé tous les jours (jeux, rendus), le profil remonte le seuil vers le plafond : Claudy ne s'excite plus que pour l'exceptionnel, comme voulu par l'ADR-025.
   - Le nom `overdrive` est ajouté à la table `Anims` du cœur (`host/internal/core/router.go`), comme `pilot` et `incognito`.
   - Valeurs de départ, à régler après usage : durée soutenue, délai entre réactions, planchers, plafonds (`config.yaml`).
+
+---
+
+## ADR-036 — Connecteur « mode Gen Z » : FEUR, BOOOORING et « 67 »
+
+- **Statut** : Accepté (2026-12-11, idée de l'utilisateur ; points ouverts tranchés par Claude en son absence, à revoir)
+- **Contexte** : trois clins d'œil courts, dans l'esprit de l'incognito (ADR-033) : « quoi » tapé → « FEUR » ; un très long message tapé → « BOOOORING » ; « 67 » tapé ou batterie à 67 % → Claudy fait un « 67 ». Il faut écouter le clavier de tout le PC, donc la confidentialité passe avant tout.
+- **Décision** :
+  - **Connecteur** `connectors/genz` (source `host/cmd/genz-connector`), séparé du cœur.
+  - **Clavier** : crochet clavier global de Windows (`SetWindowsHookExW`, `WH_KEYBOARD_LL`). Seuls les appuis comptent (pas les relâchements). Le rappel du crochet ne fait que transmettre la touche (code de touche virtuelle, sans texte) à la boucle de détection, sans attendre, puis rend la main à Windows.
+  - **« quoi » → FEUR** : les 4 dernières lettres valent `quoi` (majuscules ou non). « pourquoi » déclenche aussi, c'est voulu. Toute autre touche (espace, chiffre, effacement, raccourci avec Ctrl ou Alt) compte comme un séparateur ; Maj seule est ignorée. Lettres lues par code de touche virtuelle, qui suit la disposition du clavier (AZERTY compris).
+  - **« 67 »** : les touches 6 puis 7 (rangée du haut, avec ou sans Maj, ou pavé numérique), la touche d'avant n'étant pas un chiffre (« 1967 » ne déclenche pas). Limite : en AZERTY sans Maj, ces touches donnent « -è », qui déclenche aussi ; lire le caractère produit (`ToUnicodeEx`) perturberait les touches mortes de l'utilisateur, d'où ce choix.
+  - **« Message trop long » → BOOOORING** : frappe continue pendant **45 s** (`-long`), une pause de plus de **2 s** (`-gap`) entre deux touches remettant le compteur à zéro. Une fois déclenché, le compteur repart de zéro.
+  - **Batterie à 67 %** : `GetSystemPowerStatus` toutes les 60 s. Déclenche quand le pourcentage **passe** à 67 (pas en restant à 67). Sur un PC fixe (pas de batterie système, ou état inconnu), ce déclencheur est sans effet.
+  - **Rendu** : notes sans bouton (non actionnables), priorité 20 (sous les avions), **5 s** (`-seconds`) :
+    - FEUR : animation `joy` + texte `FEUR` ;
+    - BOOOORING : texte seul `BOOOORING` (pas d'animation dédiée) ;
+    - 67 : animation dédiée `sixseven` = **8** + texte `67` : deux mains montent et descendent en alternance sous le visage (le geste « six-seven », environ 2,4 s), Claudy regarde de l'une à l'autre. Accessoire `PROP_HAND` (petite main ouverte, fixe dans l'écran).
+  - **Fréquence** : au moins **2 min** (`-cooldown`) entre deux clins d'œil, tous déclencheurs confondus. Un clin d'œil pendant ce délai est perdu, pas mis en attente.
+  - **Confidentialité, noir sur blanc** :
+    - Le connecteur ne garde en mémoire que les **4 dernières touches** (sous forme de lettre, chiffre ou séparateur), l'**heure de la dernière touche** et l'**heure de début de la frappe continue**. Rien d'autre : ni texte, ni historique, ni fenêtre, ni application.
+    - **Rien n'est enregistré** (aucun fichier), **rien n'est journalisé** (le journal ne contient que le démarrage, l'arrêt et les erreurs, jamais une touche ni le déclencheur reconnu), **rien n'est envoyé** hors du PC. Vers le cœur ne part que la note du clin d'œil (`FEUR`, `BOOOORING`, `67`).
+    - **Champs de mot de passe** : à chaque touche, si le contrôle qui a le focus est un champ Windows de mot de passe (style `ES_PASSWORD`), la touche est remplacée par un séparateur et la frappe continue est interrompue. Limite : les navigateurs et la plupart des applications modernes ne l'exposent pas de cette façon ; leurs champs de mot de passe ne sont pas reconnus. Rien n'en est gardé au-delà des 4 touches de toute façon.
+    - Les touches sur le bureau sécurisé (écran de verrouillage, Ctrl+Alt+Suppr, invites d'administrateur) ne passent pas par le crochet, par construction de Windows.
+- **Conséquences** :
+  - Firmware : `ANIM_SIXSEVEN` = 8 et `PROP_HAND` = 5 (le 4 est pris par les étincelles de l'ADR-035) ; le nom `sixseven` est déclaré dans le cœur.
+  - Les seuils (45 s, 2 s, 2 min, 5 s) sont des options du connecteur, à régler à l'usage.
+  - Un antivirus peut signaler un programme qui pose un crochet clavier global : le code source est dans le dépôt, à construire soi-même.
+

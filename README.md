@@ -56,6 +56,11 @@ des yeux, met sa casquette et affiche l'indicatif. Un appui ouvre le suivi du vo
   quand la charge redescend. Le seuil
   est appris sur l'usage habituel du PC (`profile.json`), 15 min au moins entre deux
   réactions. Mesures Windows natives, rien ne sort du PC. Test : `pcstats.exe -once`.
+- **Mode Gen Z** (`connectors/genz`) : clins d'œil de 5 s selon ce qui est tapé :
+  « quoi » → **FEUR**, 45 s de frappe continue → **BOOOORING**, « 67 » tapé ou batterie
+  qui passe à 67 % → Claudy fait le geste « 67 » des deux mains. Au moins 2 min entre
+  deux clins d'œil. Crochet clavier global, mais seules les 4 dernières touches sont
+  gardées en mémoire : rien n'est enregistré, journalisé ni envoyé (ADR-036).
 
 Les plugins sont des programmes séparés, ajoutés en déposant un dossier dans
 `connectors/`. Ils parlent au cœur en JSON, une ligne par message.
@@ -85,7 +90,7 @@ Les plugins sont des programmes séparés, ajoutés en déposant un dossier dans
  PC Windows                                              ESP32-C3
 ┌──────────────────────────────────────────┐            ┌──────────────────────┐
 │ plugins (un processus chacun)            │            │ vie au repos, humeurs│
-│  avions · incognito · …                  │            │ animations, costumes │
+│  avions · incognito · Gen Z · …          │            │ animations, costumes │
 │        │ JSON (stdin/stdout)             │   USB      │ file de notes        │
 │        ▼                                 │  série     │ bouton               │
 │ cœur claudy.exe ─ routeur, humeurs du PC ├───────────►│ écran 240×240        │
@@ -120,6 +125,7 @@ go build -o bin/claudy.exe ./cmd/claudy
 go build -o ../connectors/planes/planes.exe ./cmd/planes-connector
 go build -o ../connectors/incognito/incognito.exe ./cmd/incognito-connector
 go build -o ../connectors/pcstats/pcstats.exe ./cmd/pcstats-connector
+go build -o ../connectors/genz/genz.exe ./cmd/genz-connector
 ```
 
 **3. Lancer**, depuis la racine du dépôt :
@@ -148,8 +154,7 @@ centre (`lat`, `lon`), rayon (`radius_km`), heures d'utilisation par jour (`acti
 
 ## Et ensuite
 
-- Écran ST7789 : afficher le texte des notes (police 4×6, ADR-022) ; le visage s'affiche déjà.
-- Plugins : Grafana (alerte critique), rendez-vous Teams / calendrier, mode « Gen Z ».
+- Plugins : Grafana (alerte critique), rendez-vous Teams / calendrier.
 - Animations fournies par les plugins, en plus de celles du firmware (ADR-034).
 - Mode « sortie d'usine » avec un premier réveil spécial, humeur « seul » quand le PC
   ne répond plus.

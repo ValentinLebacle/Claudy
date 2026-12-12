@@ -37,6 +37,7 @@ enum PropId : uint8_t {
   PROP_PLANE = 2,      // petit avion vu de profil, nez vers la droite
   PROP_DISGUISE = 3,   // déguisement : chapeau, lunettes et moustache (navigation privée)
   PROP_SPARKLES = 4,   // étincelles autour de la tête (premier réveil, ADR-035)
+  PROP_HAND = 5,       // petite main ouverte, paume face à nous (geste « 67 », ADR-036)
   PROP_COUNT
 };
 
@@ -107,6 +108,16 @@ static const Shape S_SPARKLES[] = {
     SPARK(10, 12), SPARK(70, 9), SPARK(40, 5), SPARK(6, 42), SPARK(74, 38),
 };
 #undef SPARK
+// Main ouverte de 9 × 11 (geste « 67 », ADR-036) : quatre doigts, paume, poignet.
+static const Shape S_HAND[] = {
+    {SH_RECT, 1, 1, 1, 4},  // doigts, le majeur et l'annulaire plus hauts
+    {SH_RECT, 3, 0, 1, 5},
+    {SH_RECT, 5, 0, 1, 5},
+    {SH_RECT, 7, 1, 1, 4},
+    {SH_RECT, 1, 5, 7, 4},  // paume
+    {SH_LINE, 0, 7, -1, -2},  // pouce
+    {SH_RECT, 3, 9, 3, 2},  // poignet
+};
 
 #define PROP_DEF(s, face) {s, (uint8_t)(sizeof(s) / sizeof(s[0])), face}
 
@@ -120,6 +131,7 @@ inline const PropDef *findProp(uint8_t id) {
       PROP_DEF(S_PLANE, false),
       PROP_DEF(S_DISGUISE, true),
       PROP_DEF(S_SPARKLES, true),
+      PROP_DEF(S_HAND, false),
   };
   if (id == PROP_NONE || id >= PROP_COUNT) return nullptr;
   return &table[id];
