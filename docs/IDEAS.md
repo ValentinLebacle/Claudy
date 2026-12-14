@@ -13,6 +13,46 @@ du calendrier, le bouton ouvrant la réunion (lien Teams) ou l'événement.
 Points à régler : la source (Outlook / Microsoft 365, Google Agenda), le délai
 d'avance (5 min ?), la connexion au compte (autorisation, jeton gardé où ?).
 
+## Chapeau à LED (après la V1)
+
+Idée de l'utilisateur (2026-12-14). Pas pour la V1 : ce sera une mise à jour du firmware
+et un nouveau chapeau, sans changer la carte ni les chapeaux existants.
+
+**Aujourd'hui** : le chapeau est relié par 2 fils, GPIO0 et GND. Seule sa résistance passe
+dans le chapeau ; la résistance de tirage est côté Claudy, et GPIO0 lit la tension.
+
+**Idée** : garder ces 2 fils et ajouter une LED (avec sa propre résistance) en parallèle
+de la résistance du chapeau.
+
+```
+GPIO0 ──┬── R_chapeau ──┐
+        └── R_led ─ LED ┴── GND
+```
+
+- **Lecture** : GPIO0 en entrée, comme aujourd'hui. Tant que la tension lue reste sous le
+  seuil de la LED, la LED ne conduit pas et ne fausse pas la mesure.
+- **Allumage** : GPIO0 en sortie à 3,3 V, la LED s'allume.
+- **Partage du temps** : la LED reste allumée et la carte relit la résistance une fraction
+  de milliseconde de temps en temps (par exemple une fois par seconde), invisible à l'œil.
+  L'intensité peut varier (PWM) : la lecture se fait pendant une phase éteinte.
+- La carte reconnaît un chapeau à LED par sa résistance. Un chapeau sans LED se lit et se
+  comporte exactement comme aujourd'hui.
+
+**Conditions à vérifier**, avec les vraies valeurs (tirage côté Claudy, résistances des
+chapeaux) :
+
+- tension de lecture du chapeau à LED **sous environ 1,2 à 1,5 V**, sous le seuil de la LED
+  (environ 1,8 V pour une rouge, 2,6 V pour une blanche ou bleue, qui laisse plus de marge) ;
+- résistance du chapeau **d'au moins 1 kΩ environ**, pour limiter le courant quand GPIO0
+  passe à 3,3 V (3,3 mA pour 1 kΩ) ;
+- résistance en série avec la LED, **100 à 220 Ω**, côté chapeau.
+
+**Usages possibles** : respiration au repos, éteinte en sommeil, clignotement quand une
+note attend un appui, flash avec l'avion ou les flammes, ou pilotage par un plugin.
+
+**Alternative écartée** : une 3e liaison (GPIO dédiée, par exemple GPIO20) pour la LED. Plus
+simple côté code, mais elle ajoute un contact entre Claudy et le chapeau.
+
 ## Autres idées en attente
 
 - **Animations fournies par les plugins** : direction retenue, voir l'ADR-034 (mode hybride).
