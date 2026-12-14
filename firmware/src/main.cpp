@@ -48,6 +48,18 @@ static void setFactory(bool on) {
   prefs.putBool("factory", on);
 }
 
+// Prénom du propriétaire (ADR-042) : 1 à 12 caractères A-Z a-z 0-9 '-', gardé en NVS (clé `owner`).
+static const size_t MAX_NAME = 12;
+static const uint16_t NAME_REF = 65535;  // référence réservée à la note locale (PROTOCOL.md §4.2)
+static bool validName(const String &n) {
+  if (n.length() < 1 || n.length() > MAX_NAME) return false;
+  for (size_t i = 0; i < n.length(); i++) {
+    char c = n[i];
+    if (!isalnum((unsigned char)c) && c != '-') return false;
+  }
+  return true;
+}
+
 // Humeur de base (MOOD, PROTOCOL.md §4.3) : normal, surveillance (PC verrouillé), sommeil (PC en veille).
 enum class Mood : uint8_t { NORMAL, WATCH, SLEEP };
 static Mood mood = Mood::NORMAL;
@@ -343,13 +355,31 @@ static void unbox(unsigned long now) {
   if (mood == Mood::SLEEP) mood = Mood::NORMAL;
   if (mood == Mood::WATCH) watch.start(now);
   boot.wakeNow();
+  // Il salue son propriétaire (ADR-042) : note locale, au-dessus de toute note du PC (prio 0-99)
+  // et visible malgré l'état « dans sa boîte » (moodMinPrio = 100).
+  String name = prefs.getString("owner", "");
+  if (name.length() > 0) {
+    Note n;
+    n.valid = true;
+    n.ref = NAME_REF;
+    n.prio = 100;
+    n.expires_at = now + 12000UL;
+    snprintf(n.text, sizeof(n.text), "Bonjour %s !|Je suis Claudy !", name.c_str());
+    notes.push(n);
+    onNoteChanged(now);
+  }
+  // Après la note : son anim 0 aurait arrêté le premier réveil.
   playAnim(ANIM_FIRST_WAKE, now);
 }
 
-// FACTORY | FACTORY off   (PROTOCOL.md §4.10, ADR-035)
+// FACTORY [owner=<prénom>] | FACTORY off   (PROTOCOL.md §4.10, ADR-035, ADR-042)
 static void handleFactory(String arg, unsigned long now) {
   arg.trim();
-  if (arg.length() == 0) {
+  bool named = arg.startsWith("owner=");
+  if (named && !validName(arg.substring(6))) {
+    reply_err("BAD_FORMAT");
+  } else if (arg.length() == 0 || named) {
+    prefs.putString("owner", named ? arg.substring(6) : String());  // sans prénom : on efface l'ancien
     setFactory(true);
     unboxing = false;
     send_line("OK FACTORY");

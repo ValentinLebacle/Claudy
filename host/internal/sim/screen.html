@@ -33,9 +33,11 @@
 </div>
 <div class="row" id="factory">
   <span style="font-size:13px">Sortie d'usine (Ctrl+Alt+Maj+F) :</span>
+  <input id="name" maxlength="12" placeholder="Prénom du destinataire" aria-label="Prénom de la personne qui reçoit Claudy" style="padding:7px;width:150px">
   <button data-on="1">Sortie d'usine</button>
   <button data-on="0">Annuler</button>
 </div>
+<div id="factory-msg" role="status" style="font-size:13px;color:#e05a4a;min-height:16px"></div>
 <p class="help">Image calculée par la carte (build <code>c3-sim</code>) et redessinée ici, 240×240 comme l'écran ST7789.
 Le bouton BOOT de la carte joue le rôle du bouton de Claudy.</p>
 
@@ -197,9 +199,14 @@ document.getElementById('palette').onclick = e => {
 for (const b of document.querySelectorAll('#moods button')) {
   b.onclick = () => fetch('/mood?m=' + b.dataset.m, { method: 'POST', headers: { 'X-Claudy': '1' } });
 }
-// Sortie d'usine (ADR-035) : Claudy s'endort « dans sa boîte » jusqu'au premier appui.
+// Sortie d'usine (ADR-035) : Claudy s'endort « dans sa boîte » jusqu'au premier appui,
+// puis salue par ce prénom la personne qui le reçoit (ADR-042).
 for (const b of document.querySelectorAll('#factory button')) {
-  b.onclick = () => fetch('/factory?on=' + b.dataset.on, { method: 'POST', headers: { 'X-Claudy': '1' } });
+  b.onclick = async () => {
+    const q = new URLSearchParams({ on: b.dataset.on, owner: document.getElementById('name').value });
+    const r = await fetch('/factory?' + q, { method: 'POST', headers: { 'X-Claudy': '1' } });
+    document.getElementById('factory-msg').textContent = r.ok ? '' : await r.text();
+  };
 }
 requestAnimationFrame(render);
 </script>
