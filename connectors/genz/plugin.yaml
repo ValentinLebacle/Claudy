@@ -1,11 +1,11 @@
 # Connecteur « mode Gen Z » (ADR-036) : clins d'œil de 5 s selon ce qui est tapé.
-# « quoi » → FEUR ; frappe continue 45 s → BOOOORING ; « 67 » tapé ou batterie
+# « quoi » → FEUR ; frappe continue 15 s → BOOOORING ; « 67 » tapé ou batterie
 # qui passe à 67 % → le geste « 67 ». Au moins 2 min entre deux clins d'œil.
 # Crochet clavier global : seules les 4 dernières touches sont gardées en mémoire,
 # rien n'est enregistré, journalisé ni envoyé hors du PC.
 # Éteint au démarrage : Ctrl+Alt+Maj+G l'allume ou l'éteint (note « GEN Z ON / OFF »).
 # Éteint, le crochet clavier est retiré : rien n'écoute le clavier.
-# Réglages (options de la commande) : -on (démarrer allumé), -long 45s, -gap 2s, -cooldown 2m, -seconds 5.
+# Réglages (options de la commande) : -on (démarrer allumé), -long 15s, -gap 2s, -cooldown 2m, -seconds 5.
 # Construire : depuis host/, `go build -o ../connectors/genz/genz.exe ./cmd/genz-connector`
 id: genz
 version: 0.1.0

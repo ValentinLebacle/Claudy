@@ -45,6 +45,11 @@ class Display {
   static constexpr uint16_t FG = 0xFD80;  // ambre #FFB000 en RGB565 (ADR-018)
   static constexpr uint16_t BG = 0x1081;  // #11100D
 
+  // Durée d'un passage du bandeau plein écran (drawMarquee), en millisecondes.
+  static long marqueeMs(const char *text) {
+    return (long)((G + (int)strlen(text) * 4 * 13) / 0.12f);
+  }
+
   void begin() {
     pinMode(LCD_DC, OUTPUT);
     if (LCD_CS >= 0) { pinMode(LCD_CS, OUTPUT); digitalWrite(LCD_CS, HIGH); }
@@ -226,13 +231,14 @@ class Display {
 
   // Bandeau plein écran (ADR-043) : tout l'écran en ambre, le texte en creux, police ×13
   // (une lettre = 39 × 65 pixels de grille, presque toute la hauteur), de droite à gauche
-  // à 120 pixels de grille par seconde, en boucle. « BOOOORING » traverse l'écran en 4,6 s.
+  // à 120 pixels de grille par seconde, une seule fois. « BOOOORING » traverse l'écran en
+  // 4,6 s, « FEUR » en 2,4 s ; ensuite le visage revient jusqu'à la fin de la note.
   void drawMarquee(const char *text, long ms) {
     const int S = 13, Y = (G - 5 * S) / 2;
     rect(0, 0, G, G);
     int len = strlen(text);
     int w = len * 4 * S;
-    int x = G - (int)fmodf(ms * 0.12f, (float)(G + w));
+    int x = G - min((int)(ms * 0.12f), G + w);
     for (int k = 0; k < len; k++, x += 4 * S) {
       if (x > G || x + 3 * S < 0) continue;
       uint16_t g = FONT3X5[(text[k] >= 32 && text[k] <= 126 && text[k] != '|' ? text[k] : ' ') - 32];

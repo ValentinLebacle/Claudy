@@ -177,7 +177,7 @@ func batteryPercent() int {
 
 func main() {
 	gap := flag.Duration("gap", 2*time.Second, "pause qui interrompt une frappe continue")
-	long := flag.Duration("long", 45*time.Second, "durée de frappe continue pour BOOOORING")
+	long := flag.Duration("long", 15*time.Second, "durée de frappe continue pour BOOOORING")
 	cooldown := flag.Duration("cooldown", 2*time.Minute, "délai minimum entre deux clins d'œil")
 	wink := flag.Int("seconds", 5, "durée d'un clin d'œil, en secondes")
 	startOn := flag.Bool("on", false, "démarrer allumé (sinon : Ctrl+Alt+Maj+G)")
@@ -186,7 +186,7 @@ func main() {
 	const key = "genz"
 	prio := 20 // comme l'incognito : sous les avions (30)
 	ttl := min(max(*wink, 1), 600)
-	anims := map[string]string{winkFeur: "joy", winkBoring: "marquee", win67: "sixseven"}
+	anims := map[string]string{winkFeur: "marquee", winkBoring: "marquee", win67: "sixseven"}
 
 	start := make(chan struct{})
 	go func() {
@@ -237,7 +237,11 @@ func main() {
 				continue
 			}
 			if w != "" && d.allow(w, time.Now()) {
-				send(message{Type: "notify", Key: key, Anim: anims[w], Text: w, TTL: ttl, Priority: &prio})
+				d := ttl
+				if anims[w] == "marquee" {
+					d = marqueeSeconds(w) // le bandeau passe une seule fois
+				}
+				send(message{Type: "notify", Key: key, Anim: anims[w], Text: w, TTL: d, Priority: &prio})
 			}
 		}
 	}()
@@ -261,4 +265,11 @@ func main() {
 			return
 		}
 	}
+}
+
+// marqueeSeconds : durée d'un passage du bandeau plein écran (ADR-043, display.h) :
+// 80 pixels de grille d'écran plus 52 par lettre, à 120 pixels par seconde, arrondie
+// à la seconde supérieure. FEUR : 3 s, BOOOORING : 5 s.
+func marqueeSeconds(text string) int {
+	return (80 + 52*len(text) + 119) / 120
 }

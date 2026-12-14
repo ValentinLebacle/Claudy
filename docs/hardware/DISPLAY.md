@@ -67,7 +67,7 @@ Proposition, à vérifier sur la sérigraphie de la carte avant soudure. Elle é
 | DC | GPIO5 | Libre : MISO n'est pas utilisé par cet écran |
 | RES | GPIO10 | Libre |
 | BLK | GPIO3 | Libre, PWM pour la luminosité |
-| Bouton (ADR-023) | GPIO1 et GND | Libre ; le bouton BOOT (GPIO9) sert au test en attendant |
+| Bouton (ADR-023) | GPIO1 et GND | Bouton externe ; le bouton BOOT (GPIO9) marche aussi |
 
 Les broches SPI par défaut du framework Arduino sur ESP32-C3 sont bien SCK = GPIO4, MOSI = GPIO6, MISO = GPIO5, SS = GPIO7. Le pilote n'utilise pas MISO, ce qui laisse GPIO5 libre pour DC.
 

@@ -11,6 +11,7 @@ desktop.ini
 # Sorties de compilation Go (cœur Windows, à venir)
 host/bin/
 *.exe
+*.exe~
 
 # État local des connecteurs (compteur de requêtes du jour, profil d'usage)
 connectors/*/budget.json

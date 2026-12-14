@@ -563,6 +563,11 @@ void loop() {
     const Note &cur = notes.current();
     bool show = shown_ref != 0 && cur.valid && cur.ref == shown_ref;
     long marquee = (show && cur.anim == ANIM_MARQUEE) ? (long)(now - shown_at) : -1;
+    // Bandeau passé une fois : le visage revient, sans texte, jusqu'à la fin de la note.
+    if (marquee >= Display::marqueeMs(cur.text)) {
+      marquee = -1;
+      show = false;
+    }
     lcd.draw(pose, features, bob, shown, n, show ? cur.text : "", show && cur.act, marquee);
   }
 
