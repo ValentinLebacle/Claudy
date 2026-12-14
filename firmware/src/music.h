@@ -37,18 +37,14 @@ static const PropTrack T_MUSIC[] = {
     {PROP_DISC, 0, 300, 0, 0, 0, 0},
 };
 
-// Casque : arceau de 2 pixels au-dessus de la tête, deux écouteurs à hauteur des yeux
-// (y 27 à 47), coussinets tournés vers le visage.
+// Casque (forme B, choisie par l'utilisateur) : arceau rond et épais, coques arrondies
+// de 8 pixels avec un anneau, à hauteur des yeux. Le vrai écran le dessine (display.h,
+// drawHeadphones, symétrique au pixel près) ; cette forme simplifiée sert au simulateur.
 static const Shape S_HEADPHONES[] = {
-    // Arceau (deux traits décalés d'un pixel pour l'épaisseur)
-    {SH_LINE, 8, 27, 2, -11}, {SH_LINE, 10, 16, 7, -8}, {SH_LINE, 17, 8, 11, -5}, {SH_LINE, 28, 3, 24, 0},
-    {SH_LINE, 52, 3, 11, 5}, {SH_LINE, 63, 8, 7, 8}, {SH_LINE, 70, 16, 2, 11},
-    {SH_LINE, 9, 27, 2, -11}, {SH_LINE, 11, 16, 7, -7}, {SH_LINE, 18, 9, 10, -5}, {SH_LINE, 28, 4, 24, 0},
-    {SH_LINE, 52, 4, 10, 5}, {SH_LINE, 62, 9, 7, 7}, {SH_LINE, 69, 16, 2, 11},
-    // Écouteur gauche : coque, rainure, coussinet
-    {SH_RECT, 4, 27, 9, 20}, {SH_HOLE, 6, 31, 2, 12}, {SH_RECT, 13, 30, 3, 14},
-    // Écouteur droit
-    {SH_RECT, 67, 27, 9, 20}, {SH_HOLE, 72, 31, 2, 12}, {SH_RECT, 64, 30, 3, 14},
+    {SH_LINE, 8, 30, 2, -12}, {SH_LINE, 10, 18, 8, -9}, {SH_LINE, 18, 9, 12, -4}, {SH_LINE, 30, 5, 19, 0},
+    {SH_LINE, 49, 5, 12, 4}, {SH_LINE, 61, 9, 8, 9}, {SH_LINE, 69, 18, 2, 12},
+    {SH_RECT, 5, 24, 8, 26}, {SH_RECT, 4, 26, 10, 22}, {SH_HOLE, 7, 29, 4, 16}, {SH_RECT, 8, 30, 2, 14}, {SH_RECT, 14, 28, 2, 18},
+    {SH_RECT, 67, 24, 8, 26}, {SH_RECT, 66, 26, 10, 22}, {SH_HOLE, 69, 29, 4, 16}, {SH_RECT, 70, 30, 2, 14}, {SH_RECT, 64, 28, 2, 18},
 };
 
 // Il met son casque (qui descend sur sa tête), ferme les yeux de plaisir, puis écoute.

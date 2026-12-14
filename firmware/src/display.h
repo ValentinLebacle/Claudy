@@ -202,6 +202,26 @@ class Display {
     }
   }
 
+  // Casque de la musique (ADR-044), forme B : tout est dessiné à gauche puis recopié en
+  // miroir (colonne c ↔ 79 - c), pour que les deux écouteurs soient identiques.
+  void mrect(int x, int y, int w, int h, uint8_t v = 1) {
+    for (int yy = y; yy < y + h; yy++)
+      for (int xx = x; xx < x + w; xx++) { set(xx, yy, v); set(79 - xx, yy, v); }
+  }
+  void drawHeadphones(int ox, int oy) {
+    // Arceau : quart d'ellipse épais de 3 (centre 39,5 ; 30), de l'écouteur au sommet.
+    for (int k = 0; k <= 80; k++) {
+      float a = 3.1416f + 1.5708f * k / 80;
+      int x = (int)floorf(39.5f + 33.0f * cosf(a) - 1.0f), y = (int)floorf(30.0f + 26.0f * sinf(a) - 1.0f);
+      mrect(x + ox, y + oy, 3, 3);
+    }
+    mrect(5 + ox, 24 + oy, 8, 26);      // coque, coins arrondis…
+    mrect(4 + ox, 26 + oy, 10, 22);
+    mrect(7 + ox, 29 + oy, 4, 16, 0);   // …anneau
+    mrect(8 + ox, 30 + oy, 2, 14);
+    mrect(14 + ox, 28 + oy, 2, 18);     // coussinet contre la tête
+  }
+
   // CD de la musique (ADR-044) : un disque ambre, le visage imprimé en sombre dessus,
   // qui tourne à 25 tours/min. Trou central, anneau transparent autour, reflet fixe.
   // Avec une note, le CD est plus petit et remonte pour laisser le texte en bas (y 63).
@@ -334,6 +354,7 @@ class Display {
   void drawProp(const ActiveProp &a, float offsetY) {
     if (a.id == PROP_FLAMES) return drawFlames(a.x, a.y + offsetY);
     if (a.id == PROP_DISC) return;  // dessiné par drawCd
+    if (a.id == PROP_HEADPHONES) return drawHeadphones(lroundf(a.x), lroundf(a.y + offsetY));
     const PropDef *def = findProp(a.id);
     if (!def) return;
     float ox = a.x, oy = a.y + (def->face ? offsetY : 0);
