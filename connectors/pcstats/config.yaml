@@ -1,5 +1,5 @@
 # Réglages du connecteur stats PC (ADR-041). Tous facultatifs : valeurs par défaut ci-dessous.
-hold_seconds: 20     # charge soutenue au-dessus du seuil avant de réagir
+hold_seconds: 4      # charge soutenue au-dessus du seuil avant de réagir
 gap_minutes: 15      # délai minimum entre deux réactions, toutes mesures confondues
 grace_seconds: 120   # silence après démarrage, réveil et déverrouillage
 ttl_seconds: 60      # durée d'affichage au plus (retirée plus tôt si la charge redescend)

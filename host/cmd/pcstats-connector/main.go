@@ -62,7 +62,7 @@ type Config struct {
 }
 
 func loadConfig(path string) (*Config, error) {
-	c := &Config{HoldSeconds: 20, GapMinutes: 15, GraceSeconds: 120, TTLSeconds: 60, Priority: 25,
+	c := &Config{HoldSeconds: 4, GapMinutes: 15, GraceSeconds: 120, TTLSeconds: 60, Priority: 25,
 		CPU: [2]float64{60, 95}, GPU: [2]float64{60, 95}, RAM: [2]float64{75, 92}}
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
