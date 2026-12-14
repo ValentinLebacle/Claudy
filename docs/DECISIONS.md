@@ -65,6 +65,7 @@ Règles :
 | ADR-036 | Connecteur « mode Gen Z » : FEUR, BOOOORING et « 67 » | Accepté |
 | ADR-042 | Prénom du destinataire à la sortie d'usine | Accepté |
 | ADR-043 | Bandeau plein écran : texte qui défile en grosses lettres | Accepté |
+| ADR-045 | Connecteur Claude Code : réfléchit, « ! » quand Claude attend, joie à la fin | Accepté, en développement (branche `feature/claude-code`) |
 
 ---
 
@@ -167,7 +168,7 @@ Règles :
 
 ## ADR-010 — Détection de Claude Code par hooks, sans appel à l'API
 
-- **Statut** : À valider (le comportement exact des hooks dans l'onglet Code de l'application reste à confirmer dans la documentation officielle)
+- **Statut** : Accepté, mis en œuvre par l'ADR-045 (le comportement exact des hooks dans l'onglet Code de l'application reste à vérifier à l'usage)
 - **Contexte** : Il n'existe pas d'API publique pour savoir que Claude « réfléchit » dans le chat. Les quotas d'abonnement n'ont pas d'API publique documentée.
 - **Décision** :
   - Utiliser les hooks de Claude Code (début de prompt, outil, fin, notification) pour envoyer des événements au connecteur.
@@ -766,3 +767,21 @@ Une source qui ne répond pas est désactivée et signalée une fois dans le jou
 - **Conséquences** :
   - Mode Gen Z : BOOOORING utilise le bandeau (testé avec `-long 5s`, revenu ensuite à 45 s).
   - Le simulateur web ne connaît pas encore ce mode : il affiche la note dans le bandeau du bas.
+
+## ADR-045 — Connecteur Claude Code : réfléchit, « ! » quand Claude attend, joie à la fin
+
+- **Statut** : Accepté, en développement sur la branche `feature/claude-code` (2026-12-14). Idée « à cadrer » d'IDEAS.md ; détection par hooks (ADR-010).
+- **Contexte** : L'utilisateur fait tourner plusieurs sessions Claude Code en parallèle. Claudy doit montrer l'essentiel sans suivre chaque session : quelqu'un travaille, quelqu'un m'attend, quelqu'un a fini. Choix de l'utilisateur : les trois moments.
+- **Décision — transport** :
+  - Les hooks de Claude Code (`~/.claude/settings.json` ou réglages d'un projet) lancent `connectors/claudecode/claudecode.exe -hook`, en **`async: true`** : Claude n'attend jamais le hook. Bloc prêt à copier : `connectors/claudecode/hooks.json`.
+  - En mode `-hook`, le programme lit l'événement sur son entrée et le transmet au connecteur par HTTP local (`POST 127.0.0.1:8767/event`, en-tête `X-Claudy: 1` obligatoire, comme le simulateur), en 1 s au plus ; Claudy absent, il quitte sans rien dire.
+  - **Transmis** : nom de l'événement, identifiant de session, dossier courant, type de notification, nom de l'outil. **Jamais** le prompt, la réponse ni les commandes. Le connecteur ne garde que le nom du dossier (le projet).
+- **Décision — états, par session** : `UserPromptSubmit`, `PreToolUse`, `PostToolUse(Failure)`, `SubagentStart` → travaille ; `PermissionRequest`, `Notification` `permission_prompt` ou `elicitation_dialog`, `PreToolUse` de l'outil `AskUserQuestion` → attend ; `Stop` → a fini ; `Notification` `idle_prompt`, `StopFailure`, `SessionEnd` → au repos. Une session muette depuis 15 min est oubliée (fermée sans `SessionEnd`).
+- **Décision — ce que montre Claudy** (résumé de toutes les sessions) :
+  - **Réfléchit** : au moins une session travaille → note `think`, animation **16**, sans texte, priorité **8** (sous le CD de la musique, au-dessus du casque). Claudy lève les yeux vers une bulle de pensée où trois points s'allument tour à tour (accessoire `PROP_THOUGHT` = **11**, dessiné par l'écran, `drawThought`). Retirée quand plus aucune session ne travaille.
+  - **Attend** : au moins une session attend → note `wait`, animation **17**, priorité **45** (au-dessus des avions : Claude est bloqué), texte `Claude attend|<projets>` ou `Claude attend x2|<projets>`. Un **« ! » surgit d'un coup** au-dessus de sa tête avec un petit rebond, Claudy sursaute (demande de l'utilisateur : un point d'exclamation spontané ; premier essai : une main levée) ; le « ! » reste tant que la note est là (accessoire `PROP_EXCLAIM` = **12**). Le texte suit les sessions qui attendent ; retirée quand plus aucune n'attend.
+  - **A fini** : `Stop` d'une session qui travaillait → note `done`, animation `joy`, `Fini !|<projet>`, 6 s, priorité 22.
+  - Notes longues (`think`, `wait`) : 10 min, renouvelées toutes les 9 min.
+  - Pas d'action au bouton pour l'instant (Claude Code n'offre pas de moyen simple de ramener la bonne fenêtre).
+- **Conséquences** : un processus très court par événement Claude Code (beaucoup pendant les appels d'outils), en arrière-plan. Couverture limitée à Claude Code (ADR-010). Installer les hooks modifie les réglages Claude Code de l'utilisateur : à faire avec son accord.
+- **Reste à faire** : vérifier que l'onglet Code de l'application déclenche bien tous ces hooks ; éventuellement une action au bouton.

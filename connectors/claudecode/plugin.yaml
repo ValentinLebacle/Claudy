@@ -1,0 +1,14 @@
+# Connecteur Claude Code (ADR-045) : Claudy réfléchit quand une session Claude Code
+# travaille, lève la main quand une session attend une permission (avec le projet), et
+# se réjouit quelques secondes quand une session a fini.
+# Les événements viennent des hooks de Claude Code, qui lancent `claudecode.exe -hook`
+# (voir ADR-045 pour le bloc à ajouter dans ~/.claude/settings.json). Rien ne sort du
+# PC ; ni prompt ni réponse ne sont transmis, seulement le nom du dossier du projet.
+# Construire : depuis host/, `go build -o ../connectors/claudecode/claudecode.exe ./cmd/claudecode-connector`
+id: claudecode
+version: 0.1.0
+api: 1
+command: ["./claudecode.exe"]
+events: []
+listens: []
+permissions: [network.local]

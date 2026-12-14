@@ -196,6 +196,20 @@ class Display {
     }
   }
 
+  // Bulle de pensée de Claude Code (ADR-045) : ovale en haut à droite, deux petites bulles
+  // vers la tête, et trois points qui s'allument l'un après l'autre (un tour en 1,2 s).
+  void drawThought(int ox, int oy) {
+    const float cx = 62.5f + ox, cy = 9.0f + oy, rx = 13.0f, ry = 7.0f;
+    for (int y = (int)(cy - ry) - 1; y <= (int)(cy + ry) + 1; y++)
+      for (int x = (int)(cx - rx) - 1; x <= (int)(cx + rx) + 1; x++) {
+        float dx = (x + 0.5f - cx) / rx, dy = (y + 0.5f - cy) / ry, d = dx * dx + dy * dy;
+        if (d <= 1.0f) set(x, y, d > 0.72f ? 1 : 0);  // contour, intérieur vidé
+      }
+    int lit = (millis() / 300) % 4;  // 0 à 3 points allumés
+    for (int i = 0; i < lit; i++) rect(56 + ox + i * 6, 8 + oy, 2, 2);
+    rect(48 + ox, 17 + oy, 2, 2);  // petite bulle vers la tête
+  }
+
   // Flammes du PC à fond (ADR-041), recalculées à chaque image : elles ondulent, leur hauteur
   // vacille et des braises s'en échappent. (Le simulateur garde la forme fixe S_FLAMES.)
   void drawFlames(float ox, float oy) {
@@ -279,6 +293,7 @@ class Display {
 
   void drawProp(const ActiveProp &a, float offsetY) {
     if (a.id == PROP_FLAMES) return drawFlames(a.x, a.y + offsetY);
+    if (a.id == PROP_THOUGHT) return drawThought(lroundf(a.x), lroundf(a.y + offsetY));
     const PropDef *def = findProp(a.id);
     if (!def) return;
     float ox = a.x, oy = a.y + (def->face ? offsetY : 0);

@@ -194,10 +194,12 @@ struct AnimDef {
   {k, sizeof(k) / sizeof(k[0]), t, (uint8_t)(sizeof(t) / sizeof(t[0])), costume, from, ft}
 
 inline const AnimDef *findAnimOverdrive(uint8_t id);  // overdrive.h (ADR-041)
+inline const AnimDef *findAnimClaude(uint8_t id);     // claude.h (ADR-045)
 
 // Retourne l'animation, ou nullptr si l'identifiant est inconnu ou nul.
 inline const AnimDef *findAnim(uint8_t id) {
   if (const AnimDef *d = findAnimOverdrive(id)) return d;
+  if (const AnimDef *d = findAnimClaude(id)) return d;
   static const AnimDef table[ANIM_COUNT] = {
       {nullptr, 0, nullptr, 0, PROP_NONE, 0, FT_EYES},
       // Chaque animation dit quels éléments elle peut montrer : les yeux par défaut,
@@ -220,3 +222,4 @@ inline const AnimDef *findAnim(uint8_t id) {
 }
 
 #include "overdrive.h"  // animation 12 et accessoire 8 (ADR-041)
+#include "claude.h"     // animations 16, 17 et accessoires 11, 12 (ADR-045)

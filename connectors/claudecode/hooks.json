@@ -1,0 +1,92 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "E:/Code/Superclaude/connectors/claudecode/claudecode.exe -hook",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "E:/Code/Superclaude/connectors/claudecode/claudecode.exe -hook",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "E:/Code/Superclaude/connectors/claudecode/claudecode.exe -hook",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "E:/Code/Superclaude/connectors/claudecode/claudecode.exe -hook",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "E:/Code/Superclaude/connectors/claudecode/claudecode.exe -hook",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "E:/Code/Superclaude/connectors/claudecode/claudecode.exe -hook",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "E:/Code/Superclaude/connectors/claudecode/claudecode.exe -hook",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "E:/Code/Superclaude/connectors/claudecode/claudecode.exe -hook",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}

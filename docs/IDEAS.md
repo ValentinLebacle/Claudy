@@ -89,7 +89,7 @@ pas, contrairement à un événement net et ponctuel.
   (réfléchit, fini, attend une permission). Contexte : la cible utilise **plusieurs Claude
   en même temps, sur plusieurs sessions**. Il faudra décider comment Claudy résume
   plusieurs sessions à la fois. Partir d'un premier plugin simple ; le détail n'est pas
-  encore défini.
+  encore défini. → En cours : ADR-045, branche `feature/claude-code`.
 - **Visio (micro et caméra en cours d'utilisation) et rendez-vous** : le fonctionnement
   dans l'environnement de la cible n'est pas confirmé. À vérifier avant de s'engager.
 
