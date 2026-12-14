@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"claudy/host/internal/core"
@@ -36,6 +37,36 @@ func sendFactory(dev *device.Device, on bool, name string) error {
 		log.Printf("%s non transmis : %v", cmd, err)
 	}
 	return nil
+}
+
+// asking : une seule fenêtre de saisie à la fois (le raccourci peut être répété).
+var asking atomic.Bool
+
+// askFactory demande le prénom puis met Claudy en boîte ; un prénom refusé rouvre la
+// fenêtre avec l'explication, Annuler ne change rien.
+func askFactory(dev *device.Device, def string) {
+	if !asking.CompareAndSwap(false, true) {
+		return
+	}
+	defer asking.Store(false)
+	msg := ""
+	for {
+		n, ok := askOwner(def, msg)
+		if !ok {
+			log.Printf("sortie d'usine annulée")
+			return
+		}
+		if err := sendFactory(dev, true, n); err != nil {
+			def, msg = n, err.Error()
+			continue
+		}
+		if n == "" {
+			log.Printf("sortie d'usine, sans prénom")
+		} else {
+			log.Printf("sortie d'usine, avec un prénom")
+		}
+		return
+	}
 }
 
 var accents = strings.NewReplacer(
@@ -68,7 +99,7 @@ func main() {
 	dir := flag.String("connectors", "connectors", "dossier des connecteurs")
 	simAddr := flag.String("sim", "127.0.0.1:8765", "adresse locale du simulateur d'écran (vide = désactivé)")
 	duration := flag.Duration("duration", 0, "arrêt automatique après cette durée (tests), 0 = jamais")
-	name := flag.String("owner", "", "prénom de la personne qui reçoit Claudy, envoyé avec la sortie d'usine (Ctrl+Alt+Maj+F), vide = sans prénom")
+	name := flag.String("owner", "", "prénom de la personne qui reçoit Claudy, proposé dans la fenêtre de la sortie d'usine (Ctrl+Alt+Maj+F)")
 	flag.Parse()
 	if *name != "" {
 		if _, err := cleanName(*name); err != nil {
@@ -112,7 +143,7 @@ func main() {
 			case syswatch.Resume:
 				pc.SetAsleep(false)
 			case syswatch.Factory:
-				sendFactory(dev, true, *name) // déjà vérifié au démarrage
+				go askFactory(dev, *name)
 			}
 		})
 		log.Printf("surveillance de l'état du PC indisponible : %v", err)

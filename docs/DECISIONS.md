@@ -747,7 +747,7 @@ Une source qui ne répond pas est désactivée et signalée une fois dans le jou
   - Cette note locale passe par la file habituelle (ADR-009) avec la référence **65535**, réservée à la carte, et une priorité interne de 100 : au-dessus de toute note du PC (0 à 99) et visible malgré l'état « dans sa boîte », qui masque les notes jusqu'à la fin de l'animation. Elle n'est pas actionnable : un appui pendant l'affichage envoie `INPUT btn=1 ref=0`.
 - **Décision — PC** (`host/`) :
   - Simulateur : un champ « Prénom » à côté du bouton « Sortie d'usine » (`POST /factory?on=1&owner=<prénom>`). Prénom refusé : réponse 400 et message sous les boutons.
-  - Raccourci Ctrl+Alt+Maj+F : prénom donné par l'option **`-owner`** du cœur (vide par défaut = sans prénom). Choix : pas de fenêtre de saisie, le cœur n'a pas d'interface ; le simulateur sert de « micro-dialogue ». (Une fenêtre de saisie est à l'essai sur une branche jetable.)
+  - Raccourci Ctrl+Alt+Maj+F : **une fenêtre demande le prénom** (demande de l'utilisateur, 2026-12-14 ; d'abord seulement l'option `-owner`). Petite fenêtre Windows Forms lancée par PowerShell (`host/cmd/claudy/ask.go`) : champ facultatif, « Mettre en boîte » ou « Annuler » (rien n'est envoyé). Prénom refusé : la fenêtre se rouvre avec l'explication. Une seule fenêtre à la fois. L'option **`-owner`** pré-remplit le champ. Le journal ne note pas le prénom, seulement s'il y en a un.
   - Le cœur **simplifie** le prénom avant envoi : accents retirés (`Félix` → `Felix`, `Zoé` → `Zoe`), espaces remplacés par `-`. Ce qui reste hors de l'alphabet permis est refusé côté PC, avec un message clair, avant d'atteindre la carte.
   - Le cœur n'attribue plus la référence 65535 aux notes des connecteurs.
 - **Conséquences** :
