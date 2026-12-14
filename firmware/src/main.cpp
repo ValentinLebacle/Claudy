@@ -46,7 +46,7 @@ static void setFactory(bool on) {
   prefs.putBool("factory", on);
 }
 
-// Prénom (ADR-042) : 1 à 12 caractères A-Z a-z 0-9 '-', gardé en NVS (clé `name`).
+// Prénom du propriétaire (ADR-042) : 1 à 12 caractères A-Z a-z 0-9 '-', gardé en NVS (clé `owner`).
 static const size_t MAX_NAME = 12;
 static const uint16_t NAME_REF = 65535;  // référence réservée à la note locale (PROTOCOL.md §4.2)
 static bool validName(const String &n) {
@@ -352,16 +352,16 @@ static void unbox(unsigned long now) {
   if (mood == Mood::SLEEP) mood = Mood::NORMAL;
   if (mood == Mood::WATCH) watch.start(now);
   boot.wakeNow();
-  // Il se présente (ADR-042) : note locale, au-dessus de toute note du PC (prio 0-99)
+  // Il salue son propriétaire (ADR-042) : note locale, au-dessus de toute note du PC (prio 0-99)
   // et visible malgré l'état « dans sa boîte » (moodMinPrio = 100).
-  String name = prefs.getString("name", "");
+  String name = prefs.getString("owner", "");
   if (name.length() > 0) {
     Note n;
     n.valid = true;
     n.ref = NAME_REF;
     n.prio = 100;
     n.expires_at = now + 12000UL;
-    snprintf(n.text, sizeof(n.text), "Bonjour !|Je suis %s !", name.c_str());
+    snprintf(n.text, sizeof(n.text), "Bonjour %s !|Je suis Claudy !", name.c_str());
     notes.push(n);
     onNoteChanged(now);
   }
@@ -369,14 +369,14 @@ static void unbox(unsigned long now) {
   playAnim(ANIM_FIRST_WAKE, now);
 }
 
-// FACTORY [name=<prénom>] | FACTORY off   (PROTOCOL.md §4.10, ADR-035, ADR-042)
+// FACTORY [owner=<prénom>] | FACTORY off   (PROTOCOL.md §4.10, ADR-035, ADR-042)
 static void handleFactory(String arg, unsigned long now) {
   arg.trim();
-  bool named = arg.startsWith("name=");
-  if (named && !validName(arg.substring(5))) {
+  bool named = arg.startsWith("owner=");
+  if (named && !validName(arg.substring(6))) {
     reply_err("BAD_FORMAT");
   } else if (arg.length() == 0 || named) {
-    prefs.putString("name", named ? arg.substring(5) : String());  // sans prénom : on efface l'ancien
+    prefs.putString("owner", named ? arg.substring(6) : String());  // sans prénom : on efface l'ancien
     setFactory(true);
     unboxing = false;
     send_line("OK FACTORY");

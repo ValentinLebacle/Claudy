@@ -18,7 +18,8 @@ import (
 	"claudy/host/internal/syswatch"
 )
 
-// sendFactory met Claudy en mode « sortie d'usine », avec un prénom facultatif,
+// sendFactory met Claudy en mode « sortie d'usine », avec le prénom facultatif
+// de la personne qui le reçoit,
 // ou l'annule (ADR-035, ADR-042).
 func sendFactory(dev *device.Device, on bool, name string) error {
 	cmd := "FACTORY"
@@ -29,7 +30,7 @@ func sendFactory(dev *device.Device, on bool, name string) error {
 		if err != nil {
 			return err
 		}
-		cmd += " name=" + n
+		cmd += " owner=" + n
 	}
 	if err := dev.Send(cmd); err != nil {
 		log.Printf("%s non transmis : %v", cmd, err)
@@ -67,11 +68,11 @@ func main() {
 	dir := flag.String("connectors", "connectors", "dossier des connecteurs")
 	simAddr := flag.String("sim", "127.0.0.1:8765", "adresse locale du simulateur d'écran (vide = désactivé)")
 	duration := flag.Duration("duration", 0, "arrêt automatique après cette durée (tests), 0 = jamais")
-	name := flag.String("name", "", "prénom envoyé avec la sortie d'usine (Ctrl+Alt+Maj+F), vide = sans prénom")
+	name := flag.String("owner", "", "prénom de la personne qui reçoit Claudy, envoyé avec la sortie d'usine (Ctrl+Alt+Maj+F), vide = sans prénom")
 	flag.Parse()
 	if *name != "" {
 		if _, err := cleanName(*name); err != nil {
-			log.Fatalf("-name : %v", err)
+			log.Fatalf("-owner : %v", err)
 		}
 	}
 

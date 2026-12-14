@@ -197,7 +197,7 @@ SCR shape <id> face=<0|1> <type>,<x>,<y>,<l>,<h> ...
 
 ```
 FACTORY
-FACTORY name=<prénom>
+FACTORY owner=<prénom>
 FACTORY off
 ```
 
@@ -205,8 +205,8 @@ FACTORY off
 - Tant que l'état est présent, au démarrage comme après la commande : Claudy dort, sans séquence de réveil. `MOOD` répond `OK MOOD` et l'humeur est mémorisée, mais il ne se réveille pas ; `NOTE` répond `OK NOTE` mais rien ne s'affiche (la note reste en file, comme en §4.3).
 - Premier appui sur le bouton : `INPUT btn=1 ref=0`, réveil immédiat et animation de premier réveil (identifiant 7, environ 7,8 s). L'état est effacé à la fin de l'animation ; les notes en file apparaissent alors.
 - `FACTORY off` : efface l'état. S'il dormait dans sa boîte, Claudy se réveille avec la séquence habituelle. Réponse `OK FACTORY`, même si l'état était absent.
-- `name` (facultatif, ADR-042) : prénom de Claudy, 1 à 12 caractères `A-Z`, `a-z`, `0-9` et `-`. La carte le garde en mémoire flash avec l'état. Au premier appui, elle affiche elle-même la note `Bonjour !|Je suis <prénom> !` pendant 12 s, en même temps que l'animation 7. Cette note porte la référence 65535 (réservée à la carte), n'est pas actionnable et passe devant les notes du PC. Le prénom reste gardé après le premier réveil.
-- `FACTORY` sans `name` efface le prénom gardé. `FACTORY off` n'y touche pas.
+- `owner` (facultatif, ADR-042) : prénom de la personne qui reçoit Claudy, 1 à 12 caractères `A-Z`, `a-z`, `0-9` et `-`. La carte le garde en mémoire flash avec l'état. Au premier appui, elle affiche elle-même la note `Bonjour <prénom> !|Je suis Claudy !` pendant 12 s, en même temps que l'animation 7. Cette note porte la référence 65535 (réservée à la carte), n'est pas actionnable et passe devant les notes du PC. Le prénom reste gardé après le premier réveil.
+- `FACTORY` sans `owner` efface le prénom gardé. `FACTORY off` n'y touche pas.
 - Prénom invalide ou autre argument : `ERR BAD_FORMAT`, rien ne change.
 
 ## 5. Ordre des opérations côté PC
