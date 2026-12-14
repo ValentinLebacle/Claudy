@@ -573,8 +573,10 @@ void loop() {
     send_line(String("INPUT btn=1 ref=") + ref);
     // Premier appui en sortie d'usine : il « naît » (ADR-035).
     if (factory && asleep && !unboxing) unbox(now);
-    // Pendant le premier réveil, un appui ne l'interrompt pas.
-    else if (awake && !unboxing) playAnim(ANIM_ACK, now);
+    // Pendant le premier réveil, un appui ne l'interrompt pas. Une animation en cours
+    // n'est coupée que si l'appui sert à quelque chose (note actionnable) ; sinon elle
+    // finit, et l'accusé de réception n'est joué qu'au repos.
+    else if (awake && !unboxing && (ref != 0 || !reaction.active())) playAnim(ANIM_ACK, now);
     // Endormi : il se réveille à moitié, jette un œil et se rendort (ADR-029).
     // (remplace l'œil ouvert en cours, en partant de la pose actuelle : pas de saut)
     else if (asleep) reaction.play(K_PEEK, sizeof(K_PEEK) / sizeof(K_PEEK[0]), pose, now);

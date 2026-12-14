@@ -84,9 +84,8 @@ pas, contrairement à un événement net et ponctuel.
   (budget de 480 requêtes par jour sur 12 h) ; une nouvelle notification d'un même avion
   rejoue l'animation (le cœur retire l'ancienne et en crée une nouvelle) ; le service adsb.lol est parfois lent (délai TLS, relances).
 - **Bouton : un appui coupe souvent l'animation en cours sans rien faire** (remarque de
-  l'utilisateur, 2026-12-14) : à corriger. Un appui interrompt la réaction en cours même
-  quand il ne déclenche aucune action (pas de note actionnable, ou une note sans effet). Piste : ne
-  couper l'animation que si l'appui sert à quelque chose, sinon la laisser finir.
+  l'utilisateur, 2026-12-14). → Corrigé (`main.cpp`) : l'accusé de réception ne coupe une
+  animation en cours que si l'appui vise une note actionnable ; sinon l'animation finit.
 
 ### À cadrer (intéressant, mais fonctionnement non confirmé)
 
