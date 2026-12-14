@@ -1,6 +1,6 @@
 // Connecteur « musique » (ADR-044) : quand un morceau démarre, Claudy devient un disque
-// qui tourne et affiche le titre et l'artiste ; un appui sur son bouton passe au morceau
-// suivant.
+// qui tourne et affiche le titre et l'artiste ; ensuite il garde un casque audio tant que
+// la musique joue. Un appui sur son bouton passe au morceau suivant.
 //
 // Source : les contrôles multimédias de Windows (ceux du volume et de l'écran de
 // verrouillage), que Spotify, les navigateurs, VLC, etc. renseignent. Ils sont lus par
@@ -185,6 +185,8 @@ func main() {
 	const key = "music"
 	prio := 10 // tout le reste passe devant (avions 30, Gen Z et incognito 20)
 	ttl := min(max(*wink, 1), 600)
+	const hpKey, hpTTL = "headphones", 600
+	hpPrio := 5 // sous le CD
 
 	start := make(chan struct{})
 	go func() {
@@ -192,25 +194,49 @@ func main() {
 		states := make(chan track)
 		go watch(states)
 		var playing bool
-		var current string // titre + artiste du morceau affiché
-		for t := range states {
-			switch t.Status {
-			case "Playing":
-				id := t.Title + "\x00" + t.Artist
-				if playing && id == current {
-					continue
+		var current string    // titre + artiste du morceau affiché
+		var hpSent time.Time  // dernier envoi du casque (zéro : pas de casque)
+		var stopped time.Time // début de la pause en cours
+		tick := time.NewTicker(time.Second)
+		for {
+			select {
+			case t := <-states:
+				switch t.Status {
+				case "Playing":
+					// Le casque, sous le CD : il apparaît quand le CD s'en va.
+					if hpSent.IsZero() {
+						hpSent = time.Now()
+						send(message{Type: "notify", Key: hpKey, Anim: "headphones",
+							TTL: hpTTL, Priority: &hpPrio, Action: true})
+					}
+					id := t.Title + "\x00" + t.Artist
+					if playing && id == current {
+						continue
+					}
+					playing, current = true, id
+					logf.Printf("lecture : disque pendant %d s, puis casque", ttl)
+					send(message{Type: "notify", Key: key, Anim: "music", Text: noteText(t),
+						TTL: ttl, Priority: &prio, Action: true})
+				case "Changing", "Opened":
+					// transition entre deux morceaux : on attend l'état suivant
+				default: // pause, arrêt, plus de lecteur
+					if playing {
+						playing, stopped = false, time.Now()
+						logf.Printf("lecture arrêtée")
+						send(message{Type: "clear", Key: key})
+					}
 				}
-				playing, current = true, id
-				logf.Printf("lecture : disque pendant %d s", ttl)
-				send(message{Type: "notify", Key: key, Anim: "music", Text: noteText(t),
-					TTL: ttl, Priority: &prio, Action: true})
-			case "Changing", "Opened":
-				// transition entre deux morceaux : on attend l'état suivant
-			default: // pause, arrêt, plus de lecteur
-				if playing {
-					playing = false
-					logf.Printf("lecture arrêtée")
-					send(message{Type: "clear", Key: key})
+			case <-tick.C:
+				switch {
+				// Pause de plus de 5 s (pas un simple passage au morceau suivant) : il l'enlève.
+				case !playing && !hpSent.IsZero() && time.Since(stopped) > 5*time.Second:
+					hpSent = time.Time{}
+					send(message{Type: "clear", Key: hpKey})
+				// Une note dure 10 min au plus : on renouvelle le casque avant.
+				case playing && time.Since(hpSent) > time.Duration(hpTTL-60)*time.Second:
+					hpSent = time.Now()
+					send(message{Type: "notify", Key: hpKey, Anim: "headphones",
+						TTL: hpTTL, Priority: &hpPrio, Action: true})
 				}
 			}
 		}
@@ -235,6 +261,7 @@ func main() {
 			nextTrack()
 		case "stop":
 			send(message{Type: "clear", Key: key})
+			send(message{Type: "clear", Key: hpKey})
 			if p := watcher.Load(); p != nil {
 				p.Kill()
 			}

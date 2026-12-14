@@ -57,8 +57,8 @@ des yeux, met sa casquette et affiche l'indicatif. Un appui ouvre le suivi du vo
   est appris sur l'usage habituel du PC (`profile.json`), 15 min au moins entre deux
   réactions. Mesures Windows natives, rien ne sort du PC. Test : `pcstats.exe -once`.
 - **Musique** (`connectors/music`) : un morceau démarre → Claudy devient un disque qui
-  tourne, avec le titre et l'artiste pendant 20 s ; un appui sur son bouton passe au
-  morceau suivant. Lu dans les contrôles multimédias de Windows (Spotify, navigateurs,
+  tourne, avec le titre et l'artiste pendant 20 s, puis garde un casque audio tant que
+  la musique joue ; un appui sur son bouton passe au morceau suivant. Lu dans les contrôles multimédias de Windows (Spotify, navigateurs,
   VLC…), rien ne sort du PC.
 - **Mode Gen Z** (`connectors/genz`), éteint par défaut, **Ctrl+Alt+Maj+G** pour l'allumer
   ou l'éteindre : clins d'œil de 5 s selon ce qui est tapé :
