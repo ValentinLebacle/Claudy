@@ -57,6 +57,50 @@ note attend un appui, flash avec l'avion ou les flammes, ou pilotage par un plug
 **Alternative écartée** : une 3e liaison (GPIO dédiée, par exemple GPIO20) pour la LED. Plus
 simple côté code, mais elle ajoute un contact entre Claudy et le chapeau.
 
+## Nouvelles pistes triées (2026-12-14)
+
+Idées proposées en conversation, triées avec les retours de l'utilisateur.
+
+**Principe produit rappelé** : Claudy est **dans l'instant**. L'utilisateur cible
+travaille en multitâche intense (plusieurs Claude, plusieurs sessions, beaucoup de PR en
+parallèle). Une idée qui demande de suivre beaucoup de choses à la fois ne lui convient
+pas, contrairement à un événement net et ponctuel.
+
+### Retenues
+
+- **Gestes du bouton, avec des animations embarquées par défaut** : appui long, double
+  appui, etc. déclenchent une variété d'animations **intégrées au firmware**, qui
+  marchent donc sans PC. Raison : sur batterie externe, Claudy se résume aujourd'hui à
+  dormir et à se réveiller 10 s quand on appuie ; ces animations lui donnent de la vie
+  hors ligne.
+- **Musique en cours** : Windows donne nativement les infos du lecteur (titre, lecture
+  ou pause). Claudy se transforme en disque qui tourne sur lui-même, ou en variantes ;
+  le **double appui passe au morceau suivant**.
+
+### À cadrer (intéressant, mais fonctionnement non confirmé)
+
+- **Connecteur Claude Code** (voir l'ADR-010, à valider) : Claudy réagit à Claude
+  (réfléchit, fini, attend une permission). Contexte : la cible utilise **plusieurs Claude
+  en même temps, sur plusieurs sessions**. Il faudra décider comment Claudy résume
+  plusieurs sessions à la fois. Partir d'un premier plugin simple ; le détail n'est pas
+  encore défini.
+- **Visio (micro et caméra en cours d'utilisation) et rendez-vous** : le fonctionnement
+  dans l'environnement de la cible n'est pas confirmé. À vérifier avant de s'engager.
+
+### Écartées pour l'instant
+
+- **PR et CI GitHub** : trop d'événements en parallèle, alors que Claudy vit dans
+  l'instant.
+- **Luminosité de l'écran selon l'heure** : complexe, rien ne permet vraiment de la
+  piloter correctement.
+
+### Pas encore discutées
+
+- **Pomodoro et concentration** : appui long pour lancer 25 min, notes non urgentes
+  bloquées, fête à la pause.
+- **Costumes de saison** : bonnet en décembre, citrouille fin octobre, chapeau
+  d'anniversaire ; intégrés à la carte, donc sans PC.
+
 ## Autres idées en attente
 
 - **Animations fournies par les plugins** : direction retenue, voir l'ADR-034 (mode hybride).
