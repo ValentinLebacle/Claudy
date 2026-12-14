@@ -75,7 +75,8 @@ pas, contrairement à un événement net et ponctuel.
   hors ligne.
 - **Musique en cours** : Windows donne nativement les infos du lecteur (titre, lecture
   ou pause). Claudy se transforme en disque qui tourne sur lui-même, ou en variantes ;
-  le **double appui passe au morceau suivant**.
+  le **double appui passe au morceau suivant**. → En cours : ADR-044, branche
+  `feature/music` (appui simple sur la note en attendant le double appui).
 
 - **Optimiser le plugin avions** (demande de l'utilisateur, 2026-12-14) : à faire, quoi
   optimiser reste à préciser. Points déjà connus : rayon encore réglé à 30 km pour les

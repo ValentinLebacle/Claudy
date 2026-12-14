@@ -64,6 +64,7 @@ Règles :
 | ADR-034 | Animations hybrides : intégrées au firmware + fournies par les plugins | Accepté (direction), à concevoir |
 | ADR-036 | Connecteur « mode Gen Z » : FEUR, BOOOORING et « 67 » | Accepté |
 | ADR-043 | Bandeau plein écran : texte qui défile en grosses lettres | Accepté |
+| ADR-044 | Connecteur musique : Claudy devient un disque qui tourne | Accepté, en développement (branche `feature/music`) |
 
 ---
 
@@ -742,3 +743,16 @@ Une source qui ne répond pas est désactivée et signalée une fois dans le jou
 - **Conséquences** :
   - Mode Gen Z : BOOOORING utilise le bandeau (testé avec `-long 5s`, revenu ensuite à 45 s).
   - Le simulateur web ne connaît pas encore ce mode : il affiche la note dans le bandeau du bas.
+
+## ADR-044 — Connecteur musique : Claudy devient un disque qui tourne
+
+- **Statut** : Accepté, en développement sur la branche `feature/music` (2026-12-14). Idée retenue dans IDEAS.md (« Musique en cours »).
+- **Contexte** : Quand de la musique passe sur le PC, Claudy pourrait le montrer, dans l'esprit « instant » du produit : un événement net (un morceau démarre), pas un affichage permanent.
+- **Décision** :
+  - **Source** : les contrôles multimédias de Windows (`GlobalSystemMediaTransportControlsSessionManager`, ceux du volume et de l'écran de verrouillage), que Spotify, les navigateurs, VLC, etc. renseignent. Un script PowerShell lancé par le connecteur les lit chaque seconde et n'écrit qu'aux changements ; il s'arrête avec le connecteur (PID du parent surveillé, et arrêt explicite sur `stop`).
+  - **Quand** : un morceau passe en lecture (nouveau morceau, ou reprise après une pause) → note clé `music`, animation `music` = **14**, texte `titre|artiste` (20 caractères par ligne), **20 s** (`-seconds`), priorité **10** (tout le reste passe devant), actionnable. Pause ou arrêt → la note est retirée. Le même morceau qui continue ne relance rien.
+  - **Animation** (`firmware/src/music.h`, même principe que `overdrive.h`) : Claudy plisse les yeux, sourit et se balance en rythme pendant 3,8 s ; trois sillons apparaissent autour de son visage, qui devient l'étiquette du disque, et deux reflets opposés tournent à 33 tours/min tant que la note est affichée (accessoire `PROP_DISC` = **9**, dessiné par l'écran, `drawDisc`). Le simulateur montre une forme fixe (deux octogones).
+  - **Bouton** : un appui pendant la note → action → touche multimédia « morceau suivant ». Le double appui prévu dans IDEAS.md attendra les gestes du bouton.
+  - **Confidentialité** : le titre n'est envoyé qu'à la carte, jamais journalisé.
+- **Conséquences** : marche avec tout lecteur qui s'affiche dans les contrôles multimédias de Windows, sans clé ni réseau. PowerShell 5.1 (inclus dans Windows) est nécessaire.
+- **Reste à faire** : double appui ; éventuellement afficher pause/lecture ; régler la durée à l'usage.

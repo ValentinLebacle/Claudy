@@ -56,9 +56,13 @@ des yeux, met sa casquette et affiche l'indicatif. Un appui ouvre le suivi du vo
   quand la charge redescend. Le seuil
   est appris sur l'usage habituel du PC (`profile.json`), 15 min au moins entre deux
   réactions. Mesures Windows natives, rien ne sort du PC. Test : `pcstats.exe -once`.
+- **Musique** (`connectors/music`) : un morceau démarre → Claudy devient un disque qui
+  tourne, avec le titre et l'artiste pendant 20 s ; un appui sur son bouton passe au
+  morceau suivant. Lu dans les contrôles multimédias de Windows (Spotify, navigateurs,
+  VLC…), rien ne sort du PC.
 - **Mode Gen Z** (`connectors/genz`), éteint par défaut, **Ctrl+Alt+Maj+G** pour l'allumer
   ou l'éteindre : clins d'œil de 5 s selon ce qui est tapé :
-  « quoi » → **FEUR**, 45 s de frappe continue → **BOOOORING**, « 67 » tapé ou batterie
+  « quoi » → **FEUR**, 15 s de frappe continue → **BOOOORING**, « 67 » tapé ou batterie
   qui passe à 67 % → Claudy fait le geste « 67 » des deux mains. Au moins 2 min entre
   deux clins d'œil. Crochet clavier global, mais seules les 4 dernières touches sont
   gardées en mémoire : rien n'est enregistré, journalisé ni envoyé (ADR-036).
@@ -126,6 +130,7 @@ go build -o bin/claudy.exe ./cmd/claudy
 go build -o ../connectors/planes/planes.exe ./cmd/planes-connector
 go build -o ../connectors/incognito/incognito.exe ./cmd/incognito-connector
 go build -o ../connectors/pcstats/pcstats.exe ./cmd/pcstats-connector
+go build -o ../connectors/music/music.exe ./cmd/music-connector
 go build -o ../connectors/genz/genz.exe ./cmd/genz-connector
 ```
 

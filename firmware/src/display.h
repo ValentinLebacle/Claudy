@@ -196,6 +196,24 @@ class Display {
     }
   }
 
+  // Disque de la musique (ADR-044) : trois sillons autour du visage, centre (40, 33),
+  // coupés par deux reflets opposés qui tournent à 33 tours/min (un demi-tour en 0,9 s).
+  // Le visage sert d'étiquette ; le bas reste au-dessus du texte de la note (y 63).
+  void drawDisc(float ox, float oy) {
+    const float cx = 40 + ox, cy = 33 + oy;
+    float spin = millis() * (6.2832f * 33.0f / 60000.0f);
+    const float radii[3] = {25, 27, 29};
+    for (float r : radii) {
+      int steps = (int)(r * 6.2832f * 1.5f);
+      for (int i = 0; i < steps; i++) {
+        float a = i * 6.2832f / steps;
+        float d = fmodf(a - spin + 62.832f, 3.1416f);  // deux reflets à 180°
+        if (d < 0.45f) continue;
+        set(lroundf(cx + r * cosf(a)), lroundf(cy + r * sinf(a)));
+      }
+    }
+  }
+
   // Flammes du PC à fond (ADR-041), recalculées à chaque image : elles ondulent, leur hauteur
   // vacille et des braises s'en échappent. (Le simulateur garde la forme fixe S_FLAMES.)
   void drawFlames(float ox, float oy) {
@@ -279,6 +297,7 @@ class Display {
 
   void drawProp(const ActiveProp &a, float offsetY) {
     if (a.id == PROP_FLAMES) return drawFlames(a.x, a.y + offsetY);
+    if (a.id == PROP_DISC) return drawDisc(a.x, a.y + offsetY);
     const PropDef *def = findProp(a.id);
     if (!def) return;
     float ox = a.x, oy = a.y + (def->face ? offsetY : 0);
