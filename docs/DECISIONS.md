@@ -65,6 +65,7 @@ Règles :
 | ADR-036 | Connecteur « mode Gen Z » : FEUR, BOOOORING et « 67 » | Accepté |
 | ADR-042 | Prénom du destinataire à la sortie d'usine | Accepté |
 | ADR-043 | Bandeau plein écran : texte qui défile en grosses lettres | Accepté |
+| ADR-044 | Connecteur musique : Claudy devient un disque qui tourne | Accepté, en développement (branche `feature/music`) |
 | ADR-045 | Connecteur Claude Code : réfléchit, « ! » quand Claude attend, joie à la fin | Accepté, en développement (branche `feature/claude-code`) |
 
 ---
@@ -768,6 +769,20 @@ Une source qui ne répond pas est désactivée et signalée une fois dans le jou
   - Mode Gen Z : BOOOORING utilise le bandeau (testé avec `-long 5s`, revenu ensuite à 45 s).
   - Le simulateur web ne connaît pas encore ce mode : il affiche la note dans le bandeau du bas.
 
+## ADR-044 — Connecteur musique : Claudy devient un disque qui tourne
+
+- **Statut** : Accepté, en développement sur la branche `feature/music` (2026-12-14). Idée retenue dans IDEAS.md (« Musique en cours »).
+- **Contexte** : Quand de la musique passe sur le PC, Claudy pourrait le montrer, dans l'esprit « instant » du produit : un événement net (un morceau démarre), pas un affichage permanent.
+- **Décision** :
+  - **Source** : les contrôles multimédias de Windows (`GlobalSystemMediaTransportControlsSessionManager`, ceux du volume et de l'écran de verrouillage), que Spotify, les navigateurs, VLC, etc. renseignent. Un script PowerShell lancé par le connecteur les lit chaque seconde et n'écrit qu'aux changements ; il s'arrête avec le connecteur (PID du parent surveillé, et arrêt explicite sur `stop`).
+  - **Quand** : un morceau passe en lecture (nouveau morceau, ou reprise après une pause) → note clé `music`, animation `music` = **14**, texte `titre|artiste` (20 caractères par ligne), **20 s** (`-seconds`), priorité **10** (tout le reste passe devant), actionnable. Pause ou arrêt → la note est retirée. Le même morceau qui continue ne relance rien.
+  - **Animation** (`firmware/src/music.h`, même principe que `overdrive.h`) : Claudy plisse les yeux, sourit et se balance en rythme pendant 3,8 s, puis il est **imprimé sur un CD qui tourne** : disque ambre plein, deux yeux en rectangles sombres dessus (sans bouche, demande de l'utilisateur), trou central et anneau du moyeu, reflet fixe ; 25 tours/min tant que la note est affichée (accessoire `PROP_DISC` = **9**, dessiné par l'écran, `drawCd`). Avec du texte, le CD (rayon 30) remonte au-dessus du bandeau ; sans texte, il prend tout l'écran. (Premier essai : des sillons autour du visage, jugés peu parlants par l'utilisateur.) Le simulateur montre une forme fixe.
+  - **Texte** : l'artiste tient sur une ligne (20 caractères), le titre prend le reste des 40 caractères. Une ligne trop longue pour l'écran **glisse lentement** (`drawNote` : 1,5 s immobile, 8 pixels de grille par seconde, 1,5 s immobile, et recommence), valable pour toutes les notes avec `|`.
+  - **Casque** : tant que la musique joue, une deuxième note (clé `headphones`, animation **15**, sans texte, priorité **5**, donc sous le CD) habille Claudy d'un casque audio (accessoire `PROP_HEADPHONES` = **10**) : il apparaît quand le CD s'en va, descend sur sa tête, Claudy ferme les yeux de plaisir puis écoute. Renouvelée toutes les 9 min (une note dure 10 min au plus) ; retirée après **5 s** de pause, pour qu'un passage au morceau suivant ne le lui enlève pas. Demande de l'utilisateur : le CD ne dure qu'au début du morceau, le casque montre que la musique continue.
+  - **Bouton** : un appui pendant la note → action → touche multimédia « morceau suivant ». Le double appui prévu dans IDEAS.md attendra les gestes du bouton.
+  - **Confidentialité** : le titre n'est envoyé qu'à la carte, jamais journalisé.
+- **Conséquences** : marche avec tout lecteur qui s'affiche dans les contrôles multimédias de Windows, sans clé ni réseau. PowerShell 5.1 (inclus dans Windows) est nécessaire.
+- **Reste à faire** : double appui ; éventuellement afficher pause/lecture ; régler la durée à l'usage.
 ## ADR-045 — Connecteur Claude Code : réfléchit, « ! » quand Claude attend, joie à la fin
 
 - **Statut** : Accepté, en développement sur la branche `feature/claude-code` (2026-12-14). Idée « à cadrer » d'IDEAS.md ; détection par hooks (ADR-010).

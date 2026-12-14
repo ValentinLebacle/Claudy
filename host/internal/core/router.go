@@ -17,17 +17,19 @@ import (
 // Anims associe les noms d'animations aux identifiants du firmware (firmware/src/anims.h).
 // À générer depuis schema/registry.yaml (ADR-027) ; écrit à la main en attendant.
 var Anims = map[string]int{
-	"ack":       1,
-	"surprise":  2,
-	"alert":     3,
-	"joy":       4,
-	"pilot":     5,  // avion dans la zone : avion qui traverse + casquette d'aviateur (ADR-030)
-	"incognito": 6,  // fenêtre de navigation privée : chapeau, lunettes, moustache (ADR-033)
-	"overdrive": 12, // PC à fond : Claudy tremble, flammes sur la tête (ADR-041)
-	"marquee":   13, // bandeau plein écran, le texte défile en grosses lettres (ADR-043)
-	"think":     16, // une session Claude Code travaille : Claudy réfléchit (ADR-045)
-	"waiting":   17, // une session Claude Code attend une réponse : un « ! » surgit (ADR-045)
-	"sixseven":  8,  // mode Gen Z : « 67 » tapé ou batterie à 67 %, le geste des deux mains (ADR-036)
+	"ack":        1,
+	"surprise":   2,
+	"alert":      3,
+	"joy":        4,
+	"pilot":      5,  // avion dans la zone : avion qui traverse + casquette d'aviateur (ADR-030)
+	"incognito":  6,  // fenêtre de navigation privée : chapeau, lunettes, moustache (ADR-033)
+	"overdrive":  12, // PC à fond : Claudy tremble, flammes sur la tête (ADR-041)
+	"marquee":    13, // bandeau plein écran, le texte défile en grosses lettres (ADR-043)
+	"music":      14, // musique en cours : Claudy devient un disque qui tourne (ADR-044)
+	"headphones": 15, // musique qui continue : Claudy garde un casque audio (ADR-044)
+	"think":      16, // une session Claude Code travaille : Claudy réfléchit (ADR-045)
+	"waiting":    17, // une session Claude Code attend une réponse : un « ! » surgit (ADR-045)
+	"sixseven":   8,  // mode Gen Z : « 67 » tapé ou batterie à 67 %, le geste des deux mains (ADR-036)
 }
 
 const (

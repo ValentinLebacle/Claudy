@@ -75,13 +75,17 @@ pas, contrairement à un événement net et ponctuel.
   hors ligne.
 - **Musique en cours** : Windows donne nativement les infos du lecteur (titre, lecture
   ou pause). Claudy se transforme en disque qui tourne sur lui-même, ou en variantes ;
-  le **double appui passe au morceau suivant**.
+  le **double appui passe au morceau suivant**. → En cours : ADR-044, branche
+  `feature/music` (appui simple sur la note en attendant le double appui).
 
 - **Optimiser le plugin avions** (demande de l'utilisateur, 2026-12-14) : à faire, quoi
   optimiser reste à préciser. Points déjà connus : rayon encore réglé à 30 km pour les
   tests (5 km en usage normal) ; interrogation toutes les 90 s quelle que soit l'heure
   (budget de 480 requêtes par jour sur 12 h) ; une nouvelle notification d'un même avion
   rejoue l'animation (le cœur retire l'ancienne et en crée une nouvelle) ; le service adsb.lol est parfois lent (délai TLS, relances).
+- **Bouton : un appui coupe souvent l'animation en cours sans rien faire** (remarque de
+  l'utilisateur, 2026-12-14). → Corrigé (`main.cpp`) : l'accusé de réception ne coupe une
+  animation en cours que si l'appui vise une note actionnable ; sinon l'animation finit.
 
 ### À cadrer (intéressant, mais fonctionnement non confirmé)
 
