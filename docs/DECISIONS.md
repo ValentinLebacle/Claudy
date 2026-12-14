@@ -63,6 +63,7 @@ Règles :
 | ADR-033 | Connecteur incognito : déguisement pendant la navigation privée | Accepté |
 | ADR-034 | Animations hybrides : intégrées au firmware + fournies par les plugins | Accepté (direction), à concevoir |
 | ADR-036 | Connecteur « mode Gen Z » : FEUR, BOOOORING et « 67 » | Accepté |
+| ADR-042 | Prénom du destinataire à la sortie d'usine | Accepté |
 | ADR-043 | Bandeau plein écran : texte qui défile en grosses lettres | Accepté |
 | ADR-044 | Connecteur musique : Claudy devient un disque qui tourne | Accepté, en développement (branche `feature/music`) |
 
@@ -654,7 +655,7 @@ Règle : **un changement de format ou de protocole commence par une ADR et une m
 - **Conséquences** :
   - Une écriture en flash par `FACTORY` et une par premier réveil : négligeable pour l'usure.
   - À vérifier avec la batterie utilisée : certaines batteries externes se coupent seules quand l'appareil consomme peu (Claudy : environ 50 à 100 mA avec l'écran). Rien n'est perdu, l'état n'étant effacé qu'après l'animation.
-  - Plus tard peut-être : un micro-dialogue pour personnaliser un prénom (non retenu ici).
+  - Plus tard peut-être : un micro-dialogue pour personnaliser un prénom (non retenu ici). → Fait dans l'ADR-042.
 
 ## ADR-041 — Connecteur stats PC : Claudy « s'excite » quand le PC est à fond
 
@@ -731,6 +732,29 @@ Une source qui ne répond pas est désactivée et signalée une fois dans le jou
   - Firmware : `ANIM_SIXSEVEN` = 8 et `PROP_HAND` = 5 (le 4 est pris par les étincelles de l'ADR-035) ; le nom `sixseven` est déclaré dans le cœur.
   - Les seuils (15 s, 2 s, 2 min, 5 s) sont des options du connecteur, à régler à l'usage.
   - Un antivirus peut signaler un programme qui pose un crochet clavier global : le code source est dans le dépôt, à construire soi-même.
+
+## ADR-042 — Prénom du destinataire à la sortie d'usine
+
+- **Statut** : Accepté (2026-12-11, suite de l'ADR-035, codé en autonomie : les choix marqués « choix » ci-dessous sont à valider)
+- **Contexte** : L'ADR-035 laissait de côté le prénom. Claudy s'appelle toujours Claudy ; celui qui l'offre veut qu'au premier réveil il salue **le nouveau propriétaire par son prénom**. Correction de l'utilisateur (2026-12-14) : la première version prenait ce prénom pour celui de Claudy. La carte n'a qu'un bouton : impossible d'y saisir un texte.
+- **Décision — où et quand** : le prénom se saisit **sur le PC de celui qui prépare Claudy**, en même temps que `FACTORY`. Pas de dialogue sur le PC du nouveau propriétaire : il peut n'avoir aucun PC (premier réveil sur batterie, ADR-035), et il faudrait installer le cœur avant même que Claudy se présente.
+- **Décision — protocole** (PROTOCOL.md §4.10) : argument facultatif **`FACTORY owner=<prénom du destinataire>`**. Pas de nouvelle commande : le prénom n'a de sens qu'avec la mise en boîte, et une seule ligne évite un état à moitié préparé.
+  - Prénom : **1 à 12 caractères** `A-Z`, `a-z`, `0-9` et `-`. Pas d'espace (séparateur d'arguments), pas de `|`. 12 caractères : la ligne « Bonjour <prénom> ! » tient sur une ligne du bandeau (environ 25 caractères à l'écran).
+  - Prénom invalide : `ERR BAD_FORMAT`, et rien ne change (ni état, ni prénom).
+  - `FACTORY` sans prénom efface le prénom gardé : choix, pour que le prénom d'un ancien propriétaire ne réapparaisse pas chez le suivant. `FACTORY off` ne touche pas au prénom.
+- **Décision — carte** (`firmware/src/main.cpp`) :
+  - Prénom gardé en **NVS** (`Preferences`, espace `claudy`, clé `owner`), à côté de la clé `factory`. Il n'est **pas** effacé au premier réveil : c'est le prénom de son propriétaire. Il ne sert qu'au premier réveil pour l'instant.
+  - **Affichage** : au premier appui, si un prénom est gardé, la carte affiche elle-même une note dans le bandeau, en même temps que l'animation 7 : `Bonjour <prénom> !|Je suis Claudy !`, pendant 12 s (l'animation dure environ 7,8 s). Sans prénom : aucune note, comme dans l'ADR-035.
+  - Cette note locale passe par la file habituelle (ADR-009) avec la référence **65535**, réservée à la carte, et une priorité interne de 100 : au-dessus de toute note du PC (0 à 99) et visible malgré l'état « dans sa boîte », qui masque les notes jusqu'à la fin de l'animation. Elle n'est pas actionnable : un appui pendant l'affichage envoie `INPUT btn=1 ref=0`.
+- **Décision — PC** (`host/`) :
+  - Simulateur : un champ « Prénom » à côté du bouton « Sortie d'usine » (`POST /factory?on=1&owner=<prénom>`). Prénom refusé : réponse 400 et message sous les boutons.
+  - Raccourci Ctrl+Alt+Maj+F : **une fenêtre demande le prénom** (demande de l'utilisateur, 2026-12-14 ; d'abord seulement l'option `-owner`). Petite fenêtre Windows Forms lancée par PowerShell (`host/cmd/claudy/ask.go`) : champ facultatif, « Mettre en boîte » ou « Annuler » (rien n'est envoyé). Prénom refusé : la fenêtre se rouvre avec l'explication. Une seule fenêtre à la fois. L'option **`-owner`** pré-remplit le champ. Le journal ne note pas le prénom, seulement s'il y en a un.
+  - Le cœur **simplifie** le prénom avant envoi : accents retirés (`Félix` → `Felix`, `Zoé` → `Zoe`), espaces remplacés par `-`. Ce qui reste hors de l'alphabet permis est refusé côté PC, avec un message clair, avant d'atteindre la carte.
+  - Le cœur n'attribue plus la référence 65535 aux notes des connecteurs.
+- **Conséquences** :
+  - Compatibilité (PROTOCOL.md §8) : argument ajouté, rien n'est cassé côté PC. Le firmware 0.0.6 (ADR-035, pas encore distribué) répond `ERR BAD_FORMAT` à `FACTORY owner=…` : il faut téléverser le nouveau firmware avant d'utiliser un prénom. Le cœur journalise l'erreur.
+  - Une écriture en flash de plus par `FACTORY` : négligeable.
+  - Plus tard peut-être : `HELLO` qui renvoie le prénom, ou Claudy qui appelle son propriétaire par son prénom de temps en temps (non retenu ici).
 
 ## ADR-043 — Bandeau plein écran : texte qui défile en grosses lettres
 

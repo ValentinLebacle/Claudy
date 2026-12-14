@@ -218,11 +218,12 @@ func (r *Router) send(line string) {
 	}
 }
 
-// allocRef : appelé avec r.mu verrouillé. Références de 1 à 65535, jamais 0.
+// allocRef : appelé avec r.mu verrouillé. Références de 1 à 65534 : jamais 0, et
+// 65535 est réservée à la note locale de la carte (PROTOCOL.md §4.2, ADR-042).
 func (r *Router) allocRef() uint16 {
 	for {
 		r.nextRef++
-		if r.nextRef == 0 {
+		if r.nextRef == 0 || r.nextRef == 65535 {
 			r.nextRef = 1
 		}
 		if _, used := r.byRef[r.nextRef]; !used {
