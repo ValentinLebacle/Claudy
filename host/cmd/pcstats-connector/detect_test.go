@@ -37,17 +37,17 @@ func TestDetector(t *testing.T) {
 		t.Fatalf("réaction pendant le délai minimum : %v", a)
 	}
 	run(50, 10*time.Minute) // le délai de 15 min est passé
-	if a := run(99, 18*time.Second); len(a) != 0 {
-		t.Fatalf("réaction avant 20 s de charge soutenue : %v", a)
+	if a := run(99, 2*time.Second); len(a) != 0 {
+		t.Fatalf("réaction avant 4 s de charge soutenue : %v", a)
 	}
-	if a := run(90, 4*time.Second); len(a) != 0 { // sous le seuil : le compteur repart
+	if a := run(90, 2*time.Second); len(a) != 0 { // sous le seuil : le compteur repart
 		t.Fatalf("réaction sous le seuil : %v", a)
 	}
-	if a := run(99, 18*time.Second); len(a) != 0 {
+	if a := run(99, 4*time.Second); len(a) != 0 {
 		t.Fatalf("la durée soutenue aurait dû repartir de zéro : %v", a)
 	}
-	if a := run(99, 4*time.Second); len(a) != 1 || !a[0].notify {
-		t.Fatalf("réaction attendue après 20 s soutenues, eu %v", a)
+	if a := run(99, 2*time.Second); len(a) != 1 || !a[0].notify {
+		t.Fatalf("réaction attendue après 4 s soutenues, eu %v", a)
 	}
 	if a := run(99, 30*time.Minute); len(a) != 0 { // jamais repassé sous la sortie
 		t.Fatalf("pas de nouvelle réaction sans redescendre : %v", a)

@@ -50,7 +50,7 @@ des yeux, met sa casquette et affiche l'indicatif. Un appui ouvre le suivi du vo
   (Chrome, Edge, Firefox). Rien ne sort du PC, les titres des pages ne sont ni gardés
   ni journalisés.
 - **Stats PC** (`connectors/pcstats`) : CPU, GPU ou RAM au-dessus d'un seuil inhabituel
-  pour ce PC pendant 20 s → Claudy tremble, des flammes lui sortent de la tête et il
+  pour ce PC pendant 4 s → Claudy tremble, des flammes lui sortent de la tête et il
   affiche la stat (« CPU 97 % ») pendant 60 s au plus ; si d'autres stats s'emballent,
   elles s'ajoutent une par une et il repart de plus belle. Les flammes s'éteignent
   quand la charge redescend. Le seuil

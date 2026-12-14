@@ -1,4 +1,4 @@
-# Connecteur stats PC (ADR-041) : CPU, GPU ou RAM à fond pendant 20 s, au-dessus d'un
+# Connecteur stats PC (ADR-041) : CPU, GPU ou RAM à fond pendant 4 s, au-dessus d'un
 # seuil appris sur l'usage habituel de ce PC → Claudy s'excite (tremble, flammes sur
 # la tête) et affiche la stat (« CPU 97 % »), 60 s au plus. Une autre stat à fond pendant ce
 # temps s'ajoute à la note (« CPU 97 %|GPU 99 % »). Tout redescend → les flammes s'éteignent.
