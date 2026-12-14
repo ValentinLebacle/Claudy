@@ -21,6 +21,10 @@ et un nouveau chapeau, sans changer la carte ni les chapeaux existants.
 **Aujourd'hui** : le chapeau est relié par 2 fils, GPIO0 et GND. Seule sa résistance passe
 dans le chapeau ; la résistance de tirage est côté Claudy, et GPIO0 lit la tension.
 
+> La reconnaissance des chapeaux est sur la branche `feature/hats`, pas encore fusionnée.
+> Les conditions ci-dessous seront à revoir avec ses valeurs de résistances au moment de
+> coder le chapeau à LED.
+
 **Idée** : garder ces 2 fils et ajouter une LED (avec sa propre résistance) en parallèle
 de la résistance du chapeau.
 
