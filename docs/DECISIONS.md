@@ -663,7 +663,7 @@ Règle : **un changement de format ou de protocole commence par une ADR et une m
   - `FACTORY` sans prénom efface le prénom gardé : choix, pour que le prénom d'un ancien propriétaire ne réapparaisse pas chez le suivant. `FACTORY off` ne touche pas au prénom.
 - **Décision — carte** (`firmware/src/main.cpp`) :
   - Prénom gardé en **NVS** (`Preferences`, espace `claudy`, clé `owner`), à côté de la clé `factory`. Il n'est **pas** effacé au premier réveil : c'est le prénom de son propriétaire. Il ne sert qu'au premier réveil pour l'instant.
-  - **Affichage** : au premier appui, si un prénom est gardé, la carte affiche elle-même une note dans le bandeau, en même temps que l'animation 7 : `Bonjour <prénom> !|Je suis Claudy !`, pendant 12 s (l'animation dure environ 7,8 s). Sans prénom : rien ne s'affiche, par rapport à l'ADR-035.
+  - **Affichage** : au premier appui, si un prénom est gardé, la carte affiche elle-même une note dans le bandeau, en même temps que l'animation 7 : `Bonjour <prénom> !|Je suis Claudy !`, pendant 12 s (l'animation dure environ 7,8 s). Sans prénom : aucune note, comme dans l'ADR-035.
   - Cette note locale passe par la file habituelle (ADR-009) avec la référence **65535**, réservée à la carte, et une priorité interne de 100 : au-dessus de toute note du PC (0 à 99) et visible malgré l'état « dans sa boîte », qui masque les notes jusqu'à la fin de l'animation. Elle n'est pas actionnable : un appui pendant l'affichage envoie `INPUT btn=1 ref=0`.
 - **Décision — PC** (`host/`) :
   - Simulateur : un champ « Prénom » à côté du bouton « Sortie d'usine » (`POST /factory?on=1&owner=<prénom>`). Prénom refusé : réponse 400 et message sous les boutons.
