@@ -76,12 +76,14 @@ function Await($op, [Type]$t) {
 }
 $M = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
 $P = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
-$mgr = Await ($M::RequestAsync()) $M
 $last = ''
 # S'arrête avec le connecteur : PID du parent remplacé au lancement.
 $parent = __PARENT__
 while (Get-Process -Id $parent) {
   $o = @{ status = 'None'; title = ''; artist = '' }
+  # Gestionnaire redemandé à chaque tour : sans boucle de messages, celui d'origine
+  # reste figé sur l'ancienne session et ne voit pas les changements de morceau.
+  $mgr = Await ($M::RequestAsync()) $M
   $s = $mgr.GetCurrentSession()
   if ($s) {
     $o.status = [string]$s.GetPlaybackInfo().PlaybackStatus
