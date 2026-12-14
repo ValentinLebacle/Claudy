@@ -1,7 +1,7 @@
-// Musique en cours (connecteur musique, ADR-044) : Claudy devient un disque qui tourne.
-// Des sillons apparaissent autour de son visage, qui devient l'étiquette du disque ;
-// ils tournent (l'écran fait tourner les reflets, display.h drawDisc) tant que la note
-// est affichée. Claudy, l'air content, se balance en rythme pendant l'entrée.
+// Musique en cours (connecteur musique, ADR-044) : Claudy devient un CD qui tourne.
+// Son visage est imprimé sur un disque ambre qui tourne à 25 tours/min tant que la note
+// est affichée (l'écran le dessine, display.h drawCd). Sur le CD, son visage se réduit à
+// deux yeux en rectangles pleins, sans bouche.
 //
 // Même principe que overdrive.h : fichier à part, findAnim et findProp cherchent ici.
 #pragma once
@@ -11,8 +11,8 @@
 static const uint8_t ANIM_MUSIC = 14;  // 7 à 13 sont pris ou réservés
 static const uint8_t PROP_DISC = 9;    // 6 et 7 réservés, 8 = flammes
 
-// Forme fixe pour le simulateur (le vrai écran dessine des cercles qui tournent) :
-// deux octogones de sillons autour du visage, centre (40, 33).
+// Forme fixe pour le simulateur (le vrai écran dessine le CD qui tourne) :
+// un octogone autour du visage, centre (40, 33).
 static const Shape S_DISC[] = {
     {SH_LINE, 31, 4, 18, 0},  {SH_LINE, 49, 4, 12, 8},  {SH_LINE, 61, 12, 8, 12}, {SH_LINE, 69, 24, 0, 18},
     {SH_LINE, 69, 42, -8, 12}, {SH_LINE, 61, 54, -12, 8}, {SH_LINE, 49, 62, -18, 0}, {SH_LINE, 31, 62, -12, -8},
@@ -35,7 +35,7 @@ static const PropTrack T_MUSIC[] = {
 };
 
 inline const AnimDef *findAnimMusic(uint8_t id) {
-  static const AnimDef def = ANIM_DEF_PROPS(K_MUSIC, T_MUSIC, PROP_DISC, 300, FT_EYES | FT_MOUTH);
+  static const AnimDef def = ANIM_DEF_PROPS(K_MUSIC, T_MUSIC, PROP_DISC, 300, FT_EYES);
   return id == ANIM_MUSIC ? &def : nullptr;
 }
 

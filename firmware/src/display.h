@@ -98,7 +98,13 @@ class Display {
       flush();
       return;
     }
-    drawFace(p, features, offsetY);
+    // Musique (ADR-044) : le visage est imprimé sur un CD qui tourne.
+    bool disc = false;
+    for (uint8_t i = 0; i < nProps; i++) disc |= props[i].id == PROP_DISC;
+    // Sur le CD : deux yeux en rectangles pleins, sans bouche ni sourcils, regard au centre.
+    if (disc) drawFace(Pose{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, FT_EYES, 0);
+    else drawFace(p, features, offsetY);
+    if (disc) drawCd(text[0] || act, offsetY);
     for (uint8_t i = 0; i < nProps; i++) drawProp(props[i], offsetY);
     drawNote(text, act);
     flush();
@@ -196,20 +202,32 @@ class Display {
     }
   }
 
-  // Disque de la musique (ADR-044) : trois sillons autour du visage, centre (40, 33),
-  // coupés par deux reflets opposés qui tournent à 33 tours/min (un demi-tour en 0,9 s).
-  // Le visage sert d'étiquette ; le bas reste au-dessus du texte de la note (y 63).
-  void drawDisc(float ox, float oy) {
-    const float cx = 40 + ox, cy = 33 + oy;
-    float spin = millis() * (6.2832f * 33.0f / 60000.0f);
-    const float radii[3] = {25, 27, 29};
-    for (float r : radii) {
-      int steps = (int)(r * 6.2832f * 1.5f);
-      for (int i = 0; i < steps; i++) {
-        float a = i * 6.2832f / steps;
-        float d = fmodf(a - spin + 62.832f, 3.1416f);  // deux reflets à 180°
-        if (d < 0.45f) continue;
-        set(lroundf(cx + r * cosf(a)), lroundf(cy + r * sinf(a)));
+  // CD de la musique (ADR-044) : un disque ambre, le visage imprimé en sombre dessus,
+  // qui tourne à 25 tours/min. Trou central, anneau transparent autour, reflet fixe.
+  // Avec une note, le CD est plus petit et remonte pour laisser le texte en bas (y 63).
+  void drawCd(bool roomForText, float bob) {
+    static uint8_t face[G][G];
+    memcpy(face, grid_, sizeof(face));
+    memset(grid_, 0, sizeof(grid_));
+    const float R = roomForText ? 30.0f : 37.0f;
+    const float cx = 40.0f, cy = (roomForText ? 31.5f : 40.0f) + bob;
+    const float k = roomForText ? 1.0f : 0.95f;  // échelle du visage sur le CD
+    float a = millis() * (6.2832f * 25.0f / 60000.0f);
+    float ca = cosf(a), sa = sinf(a);
+    for (int y = 0; y < G; y++) {
+      for (int x = 0; x < G; x++) {
+        float dx = x + 0.5f - cx, dy = y + 0.5f - cy, d = sqrtf(dx * dx + dy * dy);
+        if (d > R) continue;
+        if (d < 2.6f) continue;                 // trou central
+        if (d >= 4.6f && d < 5.6f) continue;    // anneau transparent du moyeu
+        // Reflet fixe (la lumière ne tourne pas) : un arc sombre en haut à droite.
+        float ang = atan2f(dy, dx);
+        if (d > R - 4.0f && d < R - 2.6f && ang > -1.2f && ang < -0.55f) continue;
+        // Point du visage d'origine (centre 40, 40), en tournant dans l'autre sens.
+        float sx = 40.0f + (dx * ca + dy * sa) / k, sy = 40.0f + (-dx * sa + dy * ca) / k;
+        int ix = (int)floorf(sx), iy = (int)floorf(sy);
+        bool ink = ix >= 0 && ix < G && iy >= 0 && iy < G && face[iy][ix];
+        grid_[y][x] = ink ? 0 : 1;
       }
     }
   }
@@ -273,21 +291,39 @@ class Display {
     if (act) for (int r = 0; r < 5; r++) rect(74, 3 + r, r < 3 ? r + 1 : 5 - r, 1);  // « appuyez »
     if (!text[0]) return;
     rect(0, 63, G, 1);
-    char lines[2][21] = {};
+    // Nouveau texte : le défilement repart du début.
+    if (strncmp(text, note_seen_, sizeof(note_seen_) - 1) != 0) {
+      strncpy(note_seen_, text, sizeof(note_seen_) - 1);
+      note_t0_ = millis();
+    }
+    char lines[2][41] = {};
     const char *bar = strchr(text, '|');
     if (bar) {
-      strncpy(lines[0], text, min((int)(bar - text), 20));
-      strncpy(lines[1], bar + 1, 20);
+      strncpy(lines[0], text, min((int)(bar - text), 40));
+      strncpy(lines[1], bar + 1, 40);
     } else {
       strncpy(lines[0], text, 20);
       if (strlen(text) > 20) strncpy(lines[1], text + 20, 20);
     }
     for (int i = 0; i < 2; i++) {
       int len = strlen(lines[i]);
-      int x = (G - (len * 4 - 1)) / 2;
+      int w = len * 4 - 1;
+      int x = (G - w) / 2;
+      if (w > G) x = -scrollOffset(w - G + 2) + 1;  // ligne trop longue : elle glisse
       for (int k = 0; k < len; k++, x += 4) glyph(lines[i][k], x, 67 + i * 7);
     }
   }
+  // Défilement lent d'une ligne trop longue : 1,5 s immobile au début, glisse à
+  // 8 pixels de grille par seconde jusqu'à la fin, 1,5 s immobile, puis recommence.
+  int scrollOffset(int over) {
+    const long hold = 1500, move = over * 125L;
+    long t = (long)(millis() - note_t0_) % (2 * hold + move);
+    if (t < hold) return 0;
+    if (t < hold + move) return (int)((t - hold) / 125);
+    return over;
+  }
+  char note_seen_[41] = {};
+  unsigned long note_t0_ = 0;
   void glyph(char c, int x, int y) {
     uint16_t g = FONT3X5[(c >= 32 && c <= 126 ? c : '?') - 32];
     for (int r = 0; r < 5; r++)
@@ -297,7 +333,7 @@ class Display {
 
   void drawProp(const ActiveProp &a, float offsetY) {
     if (a.id == PROP_FLAMES) return drawFlames(a.x, a.y + offsetY);
-    if (a.id == PROP_DISC) return drawDisc(a.x, a.y + offsetY);
+    if (a.id == PROP_DISC) return;  // dessiné par drawCd
     const PropDef *def = findProp(a.id);
     if (!def) return;
     float ox = a.x, oy = a.y + (def->face ? offsetY : 0);

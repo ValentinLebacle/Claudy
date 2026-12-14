@@ -154,21 +154,24 @@ func nextTrack() {
 
 // ---- Texte affiché ----
 
-// noteText : « titre|artiste », 20 caractères par ligne (deux lignes à l'écran).
+// noteText : « titre|artiste ». L'artiste tient sur une ligne (20 caractères) ; le titre
+// prend le reste des 40 caractères d'une note : trop long pour l'écran, il y glisse
+// lentement (display.h).
 func noteText(t track) string {
-	cut := func(s string) string {
+	cut := func(s string, n int) string {
 		s = strings.TrimSpace(strings.ReplaceAll(s, "|", "/"))
-		if r := []rune(s); len(r) > 20 {
-			s = string(r[:19]) + "~"
+		if r := []rune(s); len(r) > n {
+			s = string(r[:n-1]) + "~"
 		}
 		return s
 	}
-	title, artist := cut(t.Title), cut(t.Artist)
-	switch {
-	case title == "":
+	artist := cut(t.Artist, 20)
+	if artist == "" {
+		return cut(t.Title, 40)
+	}
+	title := cut(t.Title, 39-len([]rune(artist)))
+	if title == "" {
 		return artist
-	case artist == "":
-		return title
 	}
 	return title + "|" + artist
 }
