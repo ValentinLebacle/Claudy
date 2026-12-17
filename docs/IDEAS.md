@@ -31,8 +31,14 @@ pas, contrairement à un événement net et ponctuel.
   hors ligne.
 - **Musique en cours** : Windows donne nativement les infos du lecteur (titre, lecture
   ou pause). Claudy se transforme en disque qui tourne sur lui-même, ou en variantes ;
-  le **double appui passe au morceau suivant**. → En cours : ADR-044, branche
-  `feature/music` (appui simple sur la note en attendant le double appui).
+  le **double appui passe au morceau suivant**. → Fait (ADR-044) : CD qui tourne, puis
+  casque tant que la musique joue ; appui simple sur la note en attendant le double appui.
+  Reste à faire :
+  - **fluidité du CD** (remarque de l'utilisateur, 2026-12-17) : la rotation n'est pas
+    très fluide. Mesurer d'abord les images par seconde pendant le CD. Si la cadence
+    tient, c'est la grille 80×80 qui fait sauter les pixels : faire tourner le disque en
+    240×240. Sinon, n'envoyer que la zone du disque ;
+  - le bouton ne fait rien pendant le casque (il pourrait passer au morceau suivant).
 
 - **Optimiser le plugin avions** (demande de l'utilisateur, 2026-12-14) : à faire, quoi
   optimiser reste à préciser. Points déjà connus : rayon encore réglé à 30 km pour les
