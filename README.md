@@ -9,17 +9,41 @@
   branché en USB à un PC Windows, qui réagit à ce qui se passe autour de vous.
 </p>
 
-<p align="center"><b>Version 1 — prototype</b> · firmware 0.0.6 · protocole 1</p>
+<p align="center"><b>Version 1 — prototype</b> · firmware 0.0.9 · protocole 1</p>
+
+<p align="center">
+  <img src="docs/images/boitier.jpg" width="300" alt="Claudy monté : un boîtier orange à pattes, l'écran noir et ses deux yeux ambre">
+  <img src="docs/images/eclate.jpg" width="300" alt="Vue éclatée : coque, écran ST7789, carte ESP32-C3, bouton, oreilles et socle à pattes">
+</p>
+
+<p align="center"><i>Claudy monté, et sa vue éclatée : coque, écran, carte ESP32-C3, bouton et socle à pattes.</i></p>
 
 ---
 
-## Ce qu'il fait
+## En bref
 
-Claudy vit tout seul : il cligne des yeux, regarde autour de lui et flotte doucement.
-Le PC ne lui envoie que des ordres courts (« joue l'animation avion », « affiche ce
-texte ») ; **toutes les animations sont calculées par la carte**, à 30 images par seconde.
-Un bouton unique permet d'agir sur ce qu'il affiche, par exemple ouvrir la page de suivi
-d'un avion.
+Claudy est un petit personnage en pixel art qui vit sur un écran de bureau. Il a sa
+propre vie (il cligne des yeux, regarde autour de lui, s'ennuie, s'endort) et il réagit
+à ce qui se passe sur le PC :
+
+- un **avion** passe au-dessus de chez vous : il le suit des yeux et met sa casquette ;
+- vous lancez une **musique** : il devient un disque qui tourne, puis garde un casque ;
+- le **PC est à fond** : des flammes lui sortent de la tête ;
+- **Claude Code** réfléchit : lui aussi ; Claude attend votre réponse : un « ! » surgit ;
+- vous verrouillez le PC : il **surveille** ; le PC se met en veille : il **dort**.
+
+Un **bouton** unique agit sur ce qu'il affiche : ouvrir le suivi de l'avion, passer au
+morceau suivant…
+
+**Comment c'est fait.** Une carte ESP32-C3 pilote l'écran et calcule **toutes les
+animations**, à 30 images par seconde ; elle vit seule, même sans PC. Sur Windows, un
+petit programme en Go (le cœur) lui envoie des ordres courts (« joue l'animation avion »,
+« affiche ce texte ») par le câble USB. Chaque source d'événements est un **plugin**
+séparé : on en ajoute un en déposant un dossier. **Pas de cloud ni de compte** : seul le
+plugin avions interroge un service public (adsb.lol), et les titres de pages ou de
+morceaux ne sont jamais journalisés.
+
+## En action
 
 <p align="center">
   <img src="docs/images/pilot.gif" width="240" alt="Un avion traverse l'écran, Claudy le suit des yeux puis met sa casquette de commandant">
@@ -66,6 +90,11 @@ des yeux, met sa casquette et affiche l'indicatif. Un appui ouvre le suivi du vo
   qui passe à 67 % → Claudy fait le geste « 67 » des deux mains. Au moins 2 min entre
   deux clins d'œil. Crochet clavier global, mais seules les 4 dernières touches sont
   gardées en mémoire : rien n'est enregistré, journalisé ni envoyé (ADR-036).
+- **Claude Code** (`connectors/claudecode`) : branché sur les hooks de Claude Code.
+  Claude réfléchit → Claudy lève les yeux, une bulle de pensée au-dessus de la tête ;
+  Claude attend une permission ou une réponse → un « ! » surgit avec le nom du projet ;
+  Claude a fini → « Fini ! ». Seul le nom du dossier du projet est transmis, jamais les
+  messages (ADR-045).
 
 Les plugins sont des programmes séparés, ajoutés en déposant un dossier dans
 `connectors/`. Ils parlent au cœur en JSON, une ligne par message.
@@ -74,7 +103,7 @@ Les plugins sont des programmes séparés, ajoutés en déposant un dossier dans
 
 | | |
 |:---:|:---|
-| <img src="docs/images/first_wake.png" width="160"><br>**Premier réveil** | Pour offrir Claudy : **Ctrl+Alt+Maj+F** (ou le bouton « Sortie d'usine » du simulateur) le remet dans sa boîte. Il s'endort, et le reste même débranché et rebranché ailleurs, sans PC. Au premier appui sur son bouton, il se réveille d'un coup, ravi : regards partout, petits sauts, étincelles. |
+| <img src="docs/images/first_wake.png" width="160"><br>**Premier réveil** | Pour offrir Claudy : **Ctrl+Alt+Maj+F** (ou le bouton « Sortie d'usine » du simulateur) demande le prénom de la personne à qui on l'offre, puis le remet dans sa boîte. Il s'endort, et le reste même débranché et rebranché ailleurs, sans PC. Au premier appui sur son bouton, il se réveille d'un coup, ravi : regards partout, petits sauts, étincelles, puis « Bonjour &lt;prénom&gt; ! ». |
 
 ## Matériel
 
@@ -82,12 +111,18 @@ Les plugins sont des programmes séparés, ajoutés en déposant un dossier dans
 |---|---|
 | Carte | ESP32-C3 Super Mini (160 MHz, 4 Mo de flash, ~320 Ko de RAM) |
 | Écran | LCD TFT IPS 1,54", 240 × 240, contrôleur ST7789V, SPI ([fiche](docs/hardware/DISPLAY.md)) |
-| Bouton | bouton BOOT de la carte (GPIO 9) en attendant un bouton dédié |
+| Bouton | bouton externe entre GPIO 1 et GND ; le bouton BOOT de la carte (GPIO 9) marche aussi |
 | Liaison | USB-C : alimentation et port série vers le PC |
+| Boîtier | coque, oreilles et socle à pattes (voir la vue éclatée en haut) |
 
-> **État V1** : l'écran n'est pas encore câblé. En attendant, la carte envoie l'image
-> qu'elle calcule au **simulateur d'écran** du PC, qui la redessine à l'identique.
-> Le firmware occupe ~23 % de la flash et ~5 % de la RAM.
+**Câblage de l'écran** :
+
+| Écran | GND | VCC | SCL | SDA | RES | DC | CS | BLK |
+|---|---|---|---|---|---|---|---|---|
+| ESP32-C3 | GND | 3V3 | GPIO 4 | GPIO 6 | GPIO 10 | GPIO 5 | GPIO 7 | non piloté |
+
+Le firmware `c3-sim` envoie aussi l'image calculée au **simulateur d'écran** du PC, qui
+la redessine à l'identique : pratique pour tester sans regarder la carte.
 
 ## Architecture
 
@@ -132,7 +167,12 @@ go build -o ../connectors/incognito/incognito.exe ./cmd/incognito-connector
 go build -o ../connectors/pcstats/pcstats.exe ./cmd/pcstats-connector
 go build -o ../connectors/music/music.exe ./cmd/music-connector
 go build -o ../connectors/genz/genz.exe ./cmd/genz-connector
+go build -o ../connectors/claudecode/claudecode.exe ./cmd/claudecode-connector
 ```
+
+Pour le plugin Claude Code, copier les hooks de
+[`connectors/claudecode/hooks.json`](connectors/claudecode/hooks.json) dans les réglages
+de Claude Code (`.claude/settings.local.json` d'un projet, ou les réglages globaux).
 
 **3. Lancer**, depuis la racine du dépôt :
 
@@ -162,8 +202,8 @@ centre (`lat`, `lon`), rayon (`radius_km`), heures d'utilisation par jour (`acti
 
 - Plugins : Grafana (alerte critique), rendez-vous Teams / calendrier.
 - Animations fournies par les plugins, en plus de celles du firmware (ADR-034).
-- Mode « sortie d'usine » avec un premier réveil spécial, humeur « seul » quand le PC
-  ne répond plus.
+- Humeur « seul » quand le PC ne répond plus.
+- Luminosité de l'écran pilotée (broche BLK), baissée quand Claudy dort.
 
 Détails dans [IDEAS.md](docs/IDEAS.md).
 
