@@ -27,6 +27,6 @@ zones:
   - name: pace
     lat: 48.1432
     lon: -1.7764
-    radius_km: 30       # TEST (5 km en usage normal)
+    radius_km: 10       # choix de l'utilisateur (2026-12-18)
     max_alt_ft: 0       # 0 = toutes les altitudes (les avions au sol restent ignorés)
     priority: 30        # 30 normal, 60 alerte (ADR-009)

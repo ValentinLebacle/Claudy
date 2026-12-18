@@ -41,8 +41,8 @@ pas, contrairement à un événement net et ponctuel.
   - le bouton ne fait rien pendant le casque (il pourrait passer au morceau suivant).
 
 - **Optimiser le plugin avions** (demande de l'utilisateur, 2026-12-14) : à faire, quoi
-  optimiser reste à préciser. Points déjà connus : rayon encore réglé à 30 km pour les
-  tests (5 km en usage normal) ; interrogation toutes les 90 s quelle que soit l'heure
+  optimiser reste à préciser. Points déjà connus : rayon passé de 30 km (tests) à
+  10 km (choix de l'utilisateur, 2026-12-18) ; interrogation toutes les 90 s quelle que soit l'heure
   (budget de 480 requêtes par jour sur 12 h) ; une nouvelle notification d'un même avion
   rejoue l'animation (le cœur retire l'ancienne et en crée une nouvelle) ; le service adsb.lol est parfois lent (délai TLS, relances).
 - **Bouton : un appui coupe souvent l'animation en cours sans rien faire** (remarque de
