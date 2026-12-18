@@ -125,7 +125,7 @@ Humeurs de la V1 (ADR-029), envoyées par le cœur selon l'état du PC :
 
 Le PC envoie `PING` toutes les **5 secondes** quand il est connecté. L'ESP32 répond `STATUS pong state=<ETAT>`.
 
-Si l'ESP32 ne reçoit aucun `PING` pendant **15 secondes**, il passe en état DISCONNECTED (ARCHITECTURE.md §3.2). Il ne répond à rien et ne change pas d'apparence brutale.
+Si l'ESP32 ne reçoit aucune ligne valide (`PING` ou autre) pendant **15 secondes**, il passe en état DISCONNECTED (ARCHITECTURE.md §3.2) : Claudy est « seul » (ADR-039). Il cherche du regard, un « ? » apparaît, puis il se résigne ; sauf s'il dort (`MOOD sleep`) ou est dans sa boîte. À la première ligne valide reçue, il retrouve sa joie, puis l'humeur envoyée par le PC.
 
 Le PC n'envoie pas de `PING` plus souvent que nécessaire : c'est la seule activité régulière du lien.
 
@@ -179,7 +179,7 @@ Le PC ne répond pas. Avec une référence connue, le cœur transmet l'action au
 Le firmware compilé avec `SCREEN_MIRROR` (environnement PlatformIO `c3-sim`) décrit ce qu'afficherait l'écran, pour le simulateur PC :
 
 ```
-SCR pose st=<SLEEP|WAKE|IDLE> md=<normal|watch|sleep> rx=<0|1> ft=<masque> eo=<f> px=<f> py=<f> bt=<f> mc=<f> mo=<f> oy=<f> es=<f>
+SCR pose st=<SLEEP|WAKE|IDLE> md=<normal|watch|sleep> rx=<0|1> ft=<masque> eo=<f> px=<f> py=<f> bt=<f> mc=<f> mo=<f> oy=<f> es=<f> eb=<f> cl=<f> al=<0|1|2>
 SCR note ref=<n> prio=<p> act=<0|1> anim=<id> text=<texte>
 SCR note ref=0
 SCR props <id>@<x>,<y> ...

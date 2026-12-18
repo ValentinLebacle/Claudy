@@ -125,11 +125,13 @@ static const Shape S_HAND[] = {
 inline const PropDef *findPropOverdrive(uint8_t id);  // overdrive.h (ADR-041)
 inline const PropDef *findPropClaude(uint8_t id);     // claude.h (ADR-045)
 inline const PropDef *findPropMusic(uint8_t id);      // music.h (ADR-044)
+inline const PropDef *findPropAlone(uint8_t id);      // alone.h (ADR-039)
 
 inline const PropDef *findProp(uint8_t id) {
   if (const PropDef *p = findPropOverdrive(id)) return p;
   if (const PropDef *p = findPropClaude(id)) return p;
   if (const PropDef *p = findPropMusic(id)) return p;
+  if (const PropDef *p = findPropAlone(id)) return p;
   static const PropDef table[PROP_COUNT] = {
       {nullptr, 0, false},
       PROP_DEF(S_PILOT_CAP, true),

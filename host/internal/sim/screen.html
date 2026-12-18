@@ -30,6 +30,7 @@
   <button data-m="watch">Verrouillé</button>
   <button data-m="sleep">En veille</button>
   <button data-m="chill">Chill</button>
+  <button id="absent">PC absent</button>
 </div>
 <div class="row" id="factory">
   <span style="font-size:13px">Sortie d'usine (Ctrl+Alt+Maj+F) :</span>
@@ -64,10 +65,12 @@ function drawFace(p, feats) {
       ctx.beginPath(); ctx.moveTo(x - 6, cy); ctx.lineTo(x + 6, cy); ctx.stroke();
       continue;
     }
-    const ry = Math.max(1, 9 * open);
+    // Grands yeux (eb, ADR-039) : jusqu'à 30 % plus grands
+    const s = 1 + 0.3 * (p.eyeBig || 0);
+    const ry = Math.max(1, 9 * open) * s;
     // Regard : le bloc de l'œil se décale jusqu'à 3 pixels de grille (9 px réels)
-    const x0 = x - 6 + p.pupilX * 3, y0 = cy - ry + p.pupilY, h = ry * 2;
-    ctx.fillRect(x0, y0, 12, h);
+    const x0 = x - 6 * s + p.pupilX * 3, y0 = cy - ry + p.pupilY, h = ry * 2;
+    ctx.fillRect(x0, y0, 12 * s, h);
   }
   ctx.lineWidth = 2;
   if (feats.includes('brows')) for (const [x, inward] of [[27, 1], [53, -1]]) {
@@ -172,7 +175,7 @@ es.onmessage = ev => {
   if (line.startsWith('SCR pose ')) {
     const f = fields(line.slice(9));
     stage = f.st; reacting = f.rx === '1'; chillK = +(f.cl || 0); mood = f.md || '—'; features = +(f.ft || 1);
-    pose = { eyeOpen:+f.eo, pupilX:+f.px, pupilY:+f.py, browTilt:+f.bt, mouthCurve:+f.mc, mouthOpen:+f.mo, offsetY:+(f.oy || 0), eyeSide:+(f.es || 0) };
+    pose = { eyeOpen:+f.eo, pupilX:+f.px, pupilY:+f.py, browTilt:+f.bt, mouthCurve:+f.mc, mouthOpen:+f.mo, offsetY:+(f.oy || 0), eyeSide:+(f.es || 0), eyeBig:+(f.eb || 0) };
   } else if (line.startsWith('SCR shape ')) {
     const parts = line.split(' ').slice(2);
     const id = parts[0], face = parts[1] === 'face=1';
@@ -208,6 +211,13 @@ for (const b of document.querySelectorAll('#factory button')) {
     document.getElementById('factory-msg').textContent = r.ok ? '' : await r.text();
   };
 }
+// PC absent (ADR-039) : le cœur se tait ; au bout de 15 s, Claudy se croit seul.
+let absent = false;
+document.getElementById('absent').onclick = e => {
+  absent = !absent;
+  e.target.textContent = absent ? 'PC de retour' : 'PC absent';
+  fetch('/absent?on=' + (absent ? 1 : 0), { method: 'POST', headers: { 'X-Claudy': '1' } });
+};
 requestAnimationFrame(render);
 </script>
 </body>

@@ -63,6 +63,7 @@ Règles :
 | ADR-033 | Connecteur incognito : déguisement pendant la navigation privée | Accepté |
 | ADR-034 | Animations hybrides : intégrées au firmware + fournies par les plugins | Accepté (direction), à concevoir |
 | ADR-036 | Connecteur « mode Gen Z » : FEUR, BOOOORING et « 67 » | Accepté |
+| ADR-039 | Humeur « seul » quand le PC se tait | Accepté, codé (firmware 0.0.11), à vérifier sur la carte |
 | ADR-042 | Prénom du destinataire à la sortie d'usine | Accepté |
 | ADR-043 | Bandeau plein écran : texte qui défile en grosses lettres | Accepté |
 | ADR-044 | Connecteur musique : Claudy devient un disque qui tourne | Accepté, en développement (branche `feature/music`) |
@@ -801,3 +802,18 @@ Une source qui ne répond pas est désactivée et signalée une fois dans le jou
   - Pas d'action au bouton pour l'instant (Claude Code n'offre pas de moyen simple de ramener la bonne fenêtre).
 - **Conséquences** : un processus très court par événement Claude Code (beaucoup pendant les appels d'outils), en arrière-plan. Couverture limitée à Claude Code (ADR-010). Installer les hooks modifie les réglages Claude Code de l'utilisateur : à faire avec son accord.
 - **Reste à faire** : vérifier que l'onglet Code de l'application déclenche bien tous ces hooks ; éventuellement une action au bouton.
+
+## ADR-039 — Humeur « seul » quand le PC se tait
+
+- **Statut** : Accepté, codé dans le firmware 0.0.11 (2026-12-18), pas encore vérifié sur la carte. Remplace la première version de la branche `claude/agitated-davinci-55c22d` (2026-12-11), qui passait seulement en chill.
+- **Contexte** : Sans PC (PC éteint, planté, appli fermée, Claudy sur batterie), la carte gardait la dernière humeur reçue, par exemple la surveillance. L'utilisateur trouve aussi qu'hors ligne un appui ne donne qu'un clignement, trop léger. Il veut une vraie humeur, visible, et pas de bouche : son visage habituel n'en a pas.
+- **Décision — quand** : la carte le décide seule. Aucune ligne valide du PC pendant **15 s** (le cœur envoie `PING` toutes les 5 s) → Claudy est seul. Pas en sommeil (`MOOD sleep`), ni dans sa boîte (ADR-035), ni tant qu'une note est affichée. À la première ligne valide reçue, il ne l'est plus.
+- **Décision — ce que montre Claudy** (maquettes validées par l'utilisateur) :
+  - **Il remarque** (animation **18**, 7 s) : il regarde à gauche, à droite, sourcils inquiets ; un **« ? »** surgit au-dessus de sa tête avec le rebond du « ! » (accessoire `PROP_QUESTION` = **13**), il lève les yeux vers lui, cligne, puis baisse le regard.
+  - **Résigné** (pose de base tant qu'il est seul) : regard bas, paupières lourdes, sourcils tristes, regard qui traîne ; toutes les 14 s, un coup d'œil plein d'espoir vers le haut.
+  - **Le PC revient** (animation **19**) : sursaut, puis joie et un saut.
+  - **Un appui quand il est seul** (animation **20**) : quelqu'un est là ! Même joie, trois petits sauts. Il vit ensuite normalement 1 min, puis, toujours sans PC, il recommence à chercher.
+  - **Joie sans bouche** (variante B choisie par l'utilisateur) : **grands yeux** (+30 % en largeur et en hauteur) et **pas de sourcils**. Nouveau paramètre de pose `eyeBig` (0 à 1), envoyé au simulateur (`eb=` dans `SCR pose`).
+- **Décision — test** : bouton « PC absent » du simulateur : le cœur se tait (plus de `PING` ni de commande) sans fermer le port ; « PC de retour » renvoie l'humeur et les notes.
+- **Conséquences** : sur batterie, Claudy passe la plupart du temps résigné, et chaque appui le rend heureux une minute. Le mode chill (ADR-032) ne s'applique pas quand il est seul.
+- **Reste à faire** : vérifier sur la carte ; éventuellement les yeux en arc « ^ ^ » (variante C) pour l'une des deux joies.

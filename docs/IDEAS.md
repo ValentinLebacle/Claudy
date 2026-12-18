@@ -10,6 +10,10 @@ idée retenue devient un ADR dans [DECISIONS.md](DECISIONS.md) au moment de la c
 Classique à prévoir : une notification avant une réunion Teams ou un rendez-vous
 du calendrier, le bouton ouvrant la réunion (lien Teams) ou l'événement.
 
+> Bonus après la V1 (décision du 2026-12-17) : une version Outlook classique existe sur la
+> branche `claude/meetings-plugin-e457cf` (ADR-037), à reprendre quand il y aura un
+> agenda à brancher.
+
 Points à régler : la source (Outlook / Microsoft 365, Google Agenda), le délai
 d'avance (5 min ?), la connexion au compte (autorisation, jeton gardé où ?).
 
@@ -29,6 +33,10 @@ pas, contrairement à un événement net et ponctuel.
   marchent donc sans PC. Raison : sur batterie externe, Claudy se résume aujourd'hui à
   dormir et à se réveiller 10 s quand on appuie ; ces animations lui donnent de la vie
   hors ligne.
+  Remarque de l'utilisateur (2026-12-17) : branché à rien, Claudy vit normalement, mais
+  un appui ne déclenche qu'un **clignement unique**, c'est trop léger. Un appui simple
+  devrait déjà donner une vraie réaction (surprise, joie, petit saut, regard vers
+  l'utilisateur…), tirée au hasard pour ne pas lasser.
 - **Musique en cours** : Windows donne nativement les infos du lecteur (titre, lecture
   ou pause). Claudy se transforme en disque qui tourne sur lui-même, ou en variantes ;
   le **double appui passe au morceau suivant**. → Fait (ADR-044) : CD qui tourne, puis
@@ -82,5 +90,9 @@ pas, contrairement à un événement net et ponctuel.
   (PC éteint, planté, app fermée), la carte prend d'elle-même une humeur « seul »
   (s'endort ou reste en chill) au lieu de garder la dernière humeur, par exemple la
   surveillance. Elle reprend l'humeur envoyée par le PC dès son retour.
+  → Codé : ADR-039, firmware 0.0.11, à vérifier sur la carte (il cherche, « ? », se résigne ; joie
+  au retour du PC ou à un appui).
 - **Plugin Grafana** : alerte critique → animation d'alerte, bouton → tableau de bord
   (déjà prévu dans le concept de départ ; correspondance des champs décrite dans l'ADR-026).
+  Bonus après la V1 (décision du 2026-12-17) : code sur la branche
+  `claude/youthful-kare-605622` (ADR-038), à reprendre quand il y aura un Grafana à brancher.

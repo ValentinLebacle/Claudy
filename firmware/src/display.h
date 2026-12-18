@@ -179,8 +179,8 @@ class Display {
     for (int i = 0; i < 2; i++) {
       float x = xs[i];
       if (opens[i] < 0.08f) { line(x - 6, cy, x + 6, cy); continue; }
-      float ry = fmaxf(1.0f, 9.0f * opens[i]);
-      rect(x - 6 + p.pupilX * 3, cy - ry + p.pupilY, 12, ry * 2);
+      float s = eyeScale(p), ry = fmaxf(1.0f, 9.0f * opens[i]) * s;
+      rect(x - 6 * s + p.pupilX * 3, cy - ry + p.pupilY, 12 * s, ry * 2);
     }
     if (features & FT_BROWS) {
       line(27 - 7, 24 + oy + p.browTilt * 2, 27 + 7, 24 + oy - p.browTilt * 2);

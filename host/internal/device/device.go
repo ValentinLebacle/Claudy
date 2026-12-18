@@ -11,6 +11,7 @@ import (
 	"log"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.bug.st/serial"
@@ -29,6 +30,9 @@ type Device struct {
 	Lines chan string
 	// OnConnect est appelé après une poignée de main réussie.
 	OnConnect func()
+	// Silent fait taire le PC sans couper le port (simulateur, ADR-039) :
+	// plus de PING ni de commande, la carte doit se croire seule au bout de 15 s.
+	Silent atomic.Bool
 
 	mu   sync.Mutex
 	port serial.Port
@@ -59,6 +63,9 @@ func (d *Device) Send(payload string) error {
 	defer d.mu.Unlock()
 	if d.port == nil {
 		return errors.New("carte non connectée")
+	}
+	if d.Silent.Load() {
+		return errors.New("PC absent (simulateur)")
 	}
 	_, err := d.port.Write(proto.Frame(payload))
 	return err
@@ -179,6 +186,9 @@ func (d *Device) session(ctx context.Context) error {
 		case err := <-errc:
 			return err
 		case <-ping.C:
+			if d.Silent.Load() {
+				continue
+			}
 			if err := d.Send("PING"); err != nil {
 				return err
 			}

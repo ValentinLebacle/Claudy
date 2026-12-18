@@ -23,6 +23,8 @@ type Hub struct {
 	// OnFactory active (true) ou annule (false) le mode « sortie d'usine » (ADR-035),
 	// avec le prénom facultatif du destinataire (ADR-042). Erreur : prénom refusé.
 	OnFactory func(on bool, name string) error
+	// OnAbsent simule un PC absent (true) ou de retour (false), ADR-039.
+	OnAbsent func(on bool)
 
 	mu       sync.Mutex
 	clients  map[chan string]struct{}
@@ -96,6 +98,15 @@ func (h *Hub) Serve(addr string) error {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("POST /absent", func(w http.ResponseWriter, r *http.Request) {
+		if !fromPage(w, r) {
+			return
+		}
+		if h.OnAbsent != nil {
+			h.OnAbsent(r.URL.Query().Get("on") == "1")
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})

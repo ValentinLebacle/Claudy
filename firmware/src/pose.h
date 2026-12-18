@@ -13,7 +13,13 @@ struct Pose {
   // Asymétrie des yeux (-1 .. 1) : ouverture ajoutée à un seul œil, >0 l'œil droit,
   // <0 l'œil gauche. Vaut 0 quand il n'est pas précisé (initialisation à 6 valeurs).
   float eyeSide;
+  // Grands yeux (0 .. 1) : jusqu'à 30 % plus grands, en largeur et en hauteur (joie
+  // sans bouche, ADR-039). Vaut 0 quand il n'est pas précisé.
+  float eyeBig;
 };
+
+// Facteur de taille des yeux.
+inline float eyeScale(const Pose &p) { return 1.0f + 0.3f * p.eyeBig; }
 
 // Ouverture de chaque œil, asymétrie comprise, bornée à [0, 1].
 inline float eyeOpenLeft(const Pose &p) {
@@ -48,6 +54,7 @@ inline Pose lerpPose(const Pose &a, const Pose &b, float k) {
       lerpf(a.mouthCurve, b.mouthCurve, k),
       lerpf(a.mouthOpen, b.mouthOpen, k),
       lerpf(a.eyeSide, b.eyeSide, k),
+      lerpf(a.eyeBig, b.eyeBig, k),
   };
 }
 

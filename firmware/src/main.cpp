@@ -15,7 +15,7 @@
 #include "reaction.h"
 #include "watch.h"
 
-static const char FW_VERSION[] = "0.0.10";
+static const char FW_VERSION[] = "0.0.11";
 static const int PROTO = 1;
 static const size_t MAX_LINE = 128;
 static const size_t MAX_TEXT = 40;
@@ -42,6 +42,9 @@ static bool unboxing = false;  // animation de premier réveil en cours
 // Sauts de l'animation de premier réveil (décalage vertical du visage).
 static bool hop_on = false;
 static unsigned long hop_t0 = 0;
+static uint16_t hop_start = 0, hop_ms = 1;
+static uint8_t hop_n = 0;
+static float hop_px = 0.0f;
 
 static void setFactory(bool on) {
   factory = on;
@@ -87,6 +90,22 @@ static Pose chillPose(const Pose &p, unsigned long now) {
   c.browTilt = 0.0f;
   return c;
 }
+
+// Humeur « seul » (ADR-039) : décidée par la carte quand le PC se tait (le cœur envoie
+// PING toutes les 5 s). Pas en sommeil, ni dans sa boîte.
+#ifndef ALONE_AFTER_MS
+#define ALONE_AFTER_MS 15000UL
+#endif
+// Après un appui quand il est seul : il vit normalement ce temps-là, puis, toujours
+// sans PC, il recommence à chercher.
+#ifndef ALONE_PRESS_MS
+#define ALONE_PRESS_MS 60000UL
+#endif
+enum class Alone : uint8_t { NO, NOTICE, RESIGNED };
+static Alone alone = Alone::NO;
+static unsigned long last_rx = 0;       // dernière ligne valide du PC
+static unsigned long alone_t0 = 0;      // début de la pose résignée
+static unsigned long alone_hold = 0;    // pas seul avant cet instant (après un appui)
 
 // Éléments autorisés par l'animation en cours (AnimDef::features).
 static uint8_t reaction_features = FT_EYES;
@@ -136,17 +155,27 @@ static void playAnim(uint8_t id, unsigned long now) {
   reaction.play(def->keys, def->count, last_pose, now);
   props.play(def->tracks, def->track_count, now);
   reaction_features = def->features;
-  hop_on = (id == ANIM_FIRST_WAKE);
+  hop_on = true;
   hop_t0 = now;
+  if (id == ANIM_FIRST_WAKE) {
+    hop_start = FIRST_WAKE_HOP_T0, hop_ms = FIRST_WAKE_HOP_MS, hop_n = FIRST_WAKE_HOPS, hop_px = FIRST_WAKE_HOP_PX;
+  } else if (id == ANIM_ALONE_BACK) {
+    hop_start = ALONE_BACK_HOP_T0, hop_ms = ALONE_BACK_HOP_MS, hop_n = ALONE_BACK_HOPS, hop_px = ALONE_HOP_PX;
+  } else if (id == ANIM_ALONE_HELLO) {
+    hop_start = ALONE_HELLO_HOP_T0, hop_ms = ALONE_HELLO_HOP_MS, hop_n = ALONE_HELLO_HOPS, hop_px = ALONE_HOP_PX;
+  } else {
+    hop_on = false;
+  }
 }
 
-// Sauts du premier réveil : rebonds paraboliques, en pixels de grille vers le haut.
+// Sauts (premier réveil, joie de l'humeur « seul ») : rebonds paraboliques, en pixels
+// de grille vers le haut.
 static float hopOffset(unsigned long now) {
   if (!hop_on) return 0.0f;
   unsigned long t = now - hop_t0;
-  if (t < FIRST_WAKE_HOP_T0 || t >= FIRST_WAKE_HOP_T0 + FIRST_WAKE_HOPS * FIRST_WAKE_HOP_MS) return 0.0f;
-  float u = (float)((t - FIRST_WAKE_HOP_T0) % FIRST_WAKE_HOP_MS) / FIRST_WAKE_HOP_MS;
-  return FIRST_WAKE_HOP_PX * 4.0f * u * (1.0f - u);
+  if (t < hop_start || t >= (unsigned long)hop_start + hop_n * hop_ms) return 0.0f;
+  float u = (float)((t - hop_start) % hop_ms) / hop_ms;
+  return hop_px * 4.0f * u * (1.0f - u);
 }
 
 // Notes compatibles avec l'humeur (ADR-031) : un Claudy menaçant ne porte pas de
@@ -419,6 +448,14 @@ static void handle_line(const char *line, unsigned long now) {
     return;
   }
 
+  // Le PC parle : il n'est plus seul (ADR-039). Joie seulement s'il s'était résigné
+  // ou cherchait encore ; une note qui arrive juste après prend le relais.
+  last_rx = now;
+  if (alone != Alone::NO) {
+    alone = Alone::NO;
+    if (boot.stage() == BootStage::DONE) playAnim(ANIM_ALONE_BACK, now);
+  }
+
   String cmd(line);
   cmd = cmd.substring(0, payload_len);
   String state = stageName();
@@ -512,7 +549,21 @@ void loop() {
   static unsigned long prev_now = now;
   float dt = (float)(now - prev_now);
   prev_now = now;
-  bool chilling = awake && mood == Mood::NORMAL && shown_ref == 0 && !reaction.active() &&
+  // Humeur « seul » (ADR-039) : la carte n'entend plus le PC depuis 15 s.
+  bool can_alone = awake && mood != Mood::SLEEP && !factory && !unboxing;
+  if (!can_alone) {
+    alone = Alone::NO;
+  } else if (alone == Alone::NO && shown_ref == 0 && !reaction.active() &&
+             now - last_rx >= ALONE_AFTER_MS && (long)(now - alone_hold) >= 0) {
+    alone = Alone::NOTICE;
+    playAnim(ANIM_ALONE_NOTICE, now);
+  } else if (alone == Alone::NOTICE && !reaction.active()) {
+    alone = Alone::RESIGNED;
+    alone_t0 = now;
+  }
+  if (alone == Alone::RESIGNED) pose = alonePose(now, alone_t0);
+
+  bool chilling = awake && mood == Mood::NORMAL && alone == Alone::NO && shown_ref == 0 && !reaction.active() &&
                   (chill_forced || now - last_activity >= CHILL_AFTER_MS);
   if (chilling) chill = fminf(1.0f, chill + dt / 5000.0f);
   else chill = fmaxf(0.0f, chill - dt / 600.0f);
@@ -530,7 +581,8 @@ void loop() {
   }
   // Vie au repos : clignements, et coups d'œil hors surveillance (ADR-028).
   // En chill, le regard dérive déjà : pas de coups d'œil vifs.
-  if (awake) idle.apply(pose, now, !reacting, mood != Mood::WATCH && chill < 0.3f, chill);
+  // Seul et résigné : clignements, mais pas de coups d'œil vifs (il a les siens).
+  if (awake) idle.apply(pose, now, !reacting, mood != Mood::WATCH && chill < 0.3f && alone == Alone::NO, chill);
   float bob = idle.bobY(now, asleep, chill);
   if (awake) bob -= hopOffset(now);
   last_pose = pose;
@@ -545,6 +597,7 @@ void loop() {
   // Réaction : seulement les éléments que l'animation autorise ET que la pose utilise
   // vraiment à cet instant, pour qu'ils n'apparaissent pas d'un coup en transition.
   else if (awake && reacting) features = reaction_features & expressiveFeatures(pose);
+  else if (awake && alone == Alone::RESIGNED) features = FT_EYES | FT_BROWS;  // sourcils tristes
   else if (awake && mood == Mood::WATCH) features = FT_EYES | FT_BROWS;
 
   // Endormi : rarement, il ouvre un œil, regarde, puis le referme (ADR-029).
@@ -573,6 +626,12 @@ void loop() {
     send_line(String("INPUT btn=1 ref=") + ref);
     // Premier appui en sortie d'usine : il « naît » (ADR-035).
     if (factory && asleep && !unboxing) unbox(now);
+    // Seul (ADR-039) : quelqu'un est là ! Il vit ensuite normalement une minute.
+    else if (awake && alone != Alone::NO) {
+      alone = Alone::NO;
+      alone_hold = now + ALONE_PRESS_MS;
+      playAnim(ANIM_ALONE_HELLO, now);
+    }
     // Pendant le premier réveil, un appui ne l'interrompt pas. Une animation en cours
     // n'est coupée que si l'appui sert à quelque chose (note actionnable) ; sinon elle
     // finit, et l'accusé de réception n'est joué qu'au repos.
@@ -608,10 +667,10 @@ void loop() {
   static unsigned long last_pose_tx = 0, last_note_tx = 0;
   if (now - last_pose_tx >= 33) {  // 30 images/s : assez pour voir un clignement de 200 ms
     last_pose_tx = now;
-    char buf[160];
-    snprintf(buf, sizeof(buf), "SCR pose st=%s md=%s rx=%d ft=%u eo=%.2f px=%.2f py=%.2f bt=%.2f mc=%.2f mo=%.2f oy=%.2f es=%.2f cl=%.2f",
+    char buf[192];
+    snprintf(buf, sizeof(buf), "SCR pose st=%s md=%s rx=%d ft=%u eo=%.2f px=%.2f py=%.2f bt=%.2f mc=%.2f mo=%.2f oy=%.2f es=%.2f eb=%.2f cl=%.2f al=%u",
              stageName(), moodName(), reacting ? 1 : 0, features, pose.eyeOpen, pose.pupilX, pose.pupilY,
-             pose.browTilt, pose.mouthCurve, pose.mouthOpen, bob, pose.eyeSide, chill);
+             pose.browTilt, pose.mouthCurve, pose.mouthOpen, bob, pose.eyeSide, pose.eyeBig, chill, (unsigned)alone);
     send_line(buf);
   }
   if (now - last_note_tx >= 1000) {
