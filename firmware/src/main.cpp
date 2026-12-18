@@ -15,7 +15,7 @@
 #include "reaction.h"
 #include "watch.h"
 
-static const char FW_VERSION[] = "0.0.11";
+static const char FW_VERSION[] = "0.0.12";
 static const int PROTO = 1;
 static const size_t MAX_LINE = 128;
 static const size_t MAX_TEXT = 40;
@@ -106,6 +106,7 @@ static Alone alone = Alone::NO;
 static unsigned long last_rx = 0;       // dernière ligne valide du PC
 static unsigned long alone_t0 = 0;      // début de la pose résignée
 static unsigned long alone_hold = 0;    // pas seul avant cet instant (après un appui)
+static bool pcSilent(unsigned long now) { return now - last_rx >= ALONE_AFTER_MS; }
 
 // Éléments autorisés par l'animation en cours (AnimDef::features).
 static uint8_t reaction_features = FT_EYES;
@@ -185,6 +186,9 @@ static float hopOffset(unsigned long now) {
 // pas expiré.
 static uint8_t moodMinPrio() {
   if (factory) return 100;  // dans sa boîte : aucune note (ADR-035)
+  // PC muet depuis 15 s (ADR-039) : ses notes sont masquées, pas supprimées ; elles
+  // reviennent avec lui si elles n'ont pas expiré.
+  if (pcSilent(millis())) return 100;
   switch (mood) {
     case Mood::WATCH: return 60;
     case Mood::SLEEP: return 90;
@@ -450,10 +454,12 @@ static void handle_line(const char *line, unsigned long now) {
 
   // Le PC parle : il n'est plus seul (ADR-039). Joie seulement s'il s'était résigné
   // ou cherchait encore ; une note qui arrive juste après prend le relais.
+  bool was_silent = pcSilent(now);
   last_rx = now;
+  if (was_silent) onNoteChanged(now);  // les notes masquées reviennent
   if (alone != Alone::NO) {
     alone = Alone::NO;
-    if (boot.stage() == BootStage::DONE) playAnim(ANIM_ALONE_BACK, now);
+    if (boot.stage() == BootStage::DONE) playAnim(ANIM_ALONE_BACK, now);  // après : la joie d'abord
   }
 
   String cmd(line);
@@ -553,9 +559,11 @@ void loop() {
   bool can_alone = awake && mood != Mood::SLEEP && !factory && !unboxing;
   if (!can_alone) {
     alone = Alone::NO;
-  } else if (alone == Alone::NO && shown_ref == 0 && !reaction.active() &&
-             now - last_rx >= ALONE_AFTER_MS && (long)(now - alone_hold) >= 0) {
+  } else if (alone == Alone::NO && !reaction.active() && pcSilent(now) &&
+             (long)(now - alone_hold) >= 0) {
+    // Une note du PC affichée ne l'en empêche pas : PC muet, elle est masquée (moodMinPrio).
     alone = Alone::NOTICE;
+    onNoteChanged(now);
     playAnim(ANIM_ALONE_NOTICE, now);
   } else if (alone == Alone::NOTICE && !reaction.active()) {
     alone = Alone::RESIGNED;
