@@ -63,7 +63,7 @@ Règles :
 | ADR-033 | Connecteur incognito : déguisement pendant la navigation privée | Accepté |
 | ADR-034 | Animations hybrides : intégrées au firmware + fournies par les plugins | Accepté (direction), à concevoir |
 | ADR-036 | Connecteur « mode Gen Z » : FEUR, BOOOORING et « 67 » | Accepté |
-| ADR-039 | Humeur « seul » quand le PC se tait | Accepté, codé (firmware 0.0.11), à vérifier sur la carte |
+| ADR-039 | Humeur « seul » quand le PC se tait | Accepté, vérifié sur la carte (firmware 0.0.12) |
 | ADR-042 | Prénom du destinataire à la sortie d'usine | Accepté |
 | ADR-043 | Bandeau plein écran : texte qui défile en grosses lettres | Accepté |
 | ADR-044 | Connecteur musique : Claudy devient un disque qui tourne | Accepté, en développement (branche `feature/music`) |
@@ -805,7 +805,7 @@ Une source qui ne répond pas est désactivée et signalée une fois dans le jou
 
 ## ADR-039 — Humeur « seul » quand le PC se tait
 
-- **Statut** : Accepté, codé dans le firmware 0.0.11 (2026-12-18), pas encore vérifié sur la carte. Remplace la première version de la branche `claude/agitated-davinci-55c22d` (2026-12-11), qui passait seulement en chill.
+- **Statut** : Accepté, vérifié sur la carte avec le firmware 0.0.12 (2026-12-18). Les notes d'un PC muet sont masquées (pas supprimées) pour ne pas bloquer l'humeur. Remplace la première version de la branche `claude/agitated-davinci-55c22d` (2026-12-11), qui passait seulement en chill.
 - **Contexte** : Sans PC (PC éteint, planté, appli fermée, Claudy sur batterie), la carte gardait la dernière humeur reçue, par exemple la surveillance. L'utilisateur trouve aussi qu'hors ligne un appui ne donne qu'un clignement, trop léger. Il veut une vraie humeur, visible, et pas de bouche : son visage habituel n'en a pas.
 - **Décision — quand** : la carte le décide seule. Aucune ligne valide du PC pendant **15 s** (le cœur envoie `PING` toutes les 5 s) → Claudy est seul. Pas en sommeil (`MOOD sleep`), ni dans sa boîte (ADR-035), ni tant qu'une note est affichée. À la première ligne valide reçue, il ne l'est plus.
 - **Décision — ce que montre Claudy** (maquettes validées par l'utilisateur) :

@@ -90,7 +90,7 @@ pas, contrairement à un événement net et ponctuel.
   (PC éteint, planté, app fermée), la carte prend d'elle-même une humeur « seul »
   (s'endort ou reste en chill) au lieu de garder la dernière humeur, par exemple la
   surveillance. Elle reprend l'humeur envoyée par le PC dès son retour.
-  → Codé : ADR-039, firmware 0.0.11, à vérifier sur la carte (il cherche, « ? », se résigne ; joie
+  → Fait : ADR-039, firmware 0.0.12, vérifié sur la carte (il cherche, « ? », se résigne ; joie
   au retour du PC ou à un appui).
 - **Plugin Grafana** : alerte critique → animation d'alerte, bouton → tableau de bord
   (déjà prévu dans le concept de départ ; correspondance des champs décrite dans l'ADR-026).
