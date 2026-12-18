@@ -18,6 +18,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -252,16 +253,32 @@ func serve(addr string, b *board) {
 		b.handle(e)
 		w.WriteHeader(http.StatusNoContent)
 	})
-	srv := &http.Server{Addr: addr, Handler: mux, ReadTimeout: 2 * time.Second}
-	if err := srv.ListenAndServe(); err != nil {
-		logf.Printf("écoute sur %s impossible : %v", addr, err)
+	// Port encore pris (ancien Claudy qui s'arrête, mise à jour) : on réessaie, sinon les
+	// hooks ne seraient plus jamais entendus.
+	for wait := 2 * time.Second; ; {
+		srv := &http.Server{Addr: addr, Handler: mux, ReadTimeout: 2 * time.Second}
+		err := srv.ListenAndServe()
+		logf.Printf("écoute sur %s impossible : %v (nouvel essai dans %s)", addr, err, wait)
+		time.Sleep(wait)
+		if wait < 30*time.Second {
+			wait *= 2
+		}
 	}
 }
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8767", "adresse locale où les hooks envoient les événements")
 	hook := flag.Bool("hook", false, "mode hook : lit un événement Claude Code sur l'entrée et le transmet")
+	install := flag.Bool("install-hooks", false, "ajoute les hooks Claudy aux réglages Claude Code de l'utilisateur")
+	uninstall := flag.Bool("uninstall-hooks", false, "retire les hooks Claudy des réglages Claude Code de l'utilisateur")
 	flag.Parse()
+	if *install || *uninstall {
+		if err := setupHooks(*install); err != nil {
+			fmt.Fprintln(os.Stderr, "Claude Code :", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if *hook {
 		runHook(*addr)
 		return

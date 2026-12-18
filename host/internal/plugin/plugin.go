@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"syscall"
 	"path/filepath"
 	"sync"
 	"time"
@@ -167,6 +168,9 @@ func (p *Plugin) Run(ctx context.Context, out chan<- Incoming) {
 	}
 }
 
+// CREATE_NO_WINDOW : processus console lancé sans fenêtre (et ses enfants aussi).
+const createNoWindow = 0x08000000
+
 func (p *Plugin) runOnce(ctx context.Context, out chan<- Incoming) error {
 	exe := p.Command[0]
 	if !filepath.IsAbs(exe) {
@@ -174,6 +178,9 @@ func (p *Plugin) runOnce(ctx context.Context, out chan<- Incoming) error {
 	}
 	cmd := exec.CommandContext(ctx, exe, p.Command[1:]...)
 	cmd.Dir = p.Dir
+	// Sans fenêtre : lancé par un claudy.exe sans console (démarrage avec Windows), un
+	// connecteur console ouvrirait sinon sa propre fenêtre noire.
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNoWindow}
 	cmd.Stderr = &prefixWriter{prefix: "[" + p.ID + "] "}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

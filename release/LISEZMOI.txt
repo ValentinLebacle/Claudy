@@ -1,0 +1,41 @@
+﻿Claudy v{VERSION} — le compagnon de bureau
+==========================================
+
+INSTALLER (Windows 10 ou 11)
+  1. Décompresse tout le zip (clic droit > Extraire tout).
+  2. Double-clique sur Installer.cmd.
+     Si Windows affiche « Windows a protégé votre ordinateur » : Informations
+     complémentaires > Exécuter quand même (les fichiers ne sont pas signés).
+  3. Réponds O pour brancher Claude Code.
+  4. Branche la carte en USB : Claudy se réveille.
+
+Claudy est installé dans %LOCALAPPDATA%\Claudy et démarre avec Windows.
+Pas de droit administrateur, pas de compte, pas de cloud.
+
+CLAUDE CODE
+  L'installateur ajoute des hooks à %USERPROFILE%\.claude\settings.json
+  (une copie de l'ancien fichier est gardée : settings.json.claudy-bak).
+  Redémarre les sessions Claude Code déjà ouvertes. Seul le nom du dossier
+  du projet est transmis à Claudy, jamais les messages.
+
+RÉGLAGES
+  Zone des avions : %LOCALAPPDATA%\Claudy\connectors\planes\config.yaml
+  (latitude, longitude, rayon). Redémarre Claudy après un changement.
+  Une réinstallation garde ces réglages.
+
+LA CARTE (ESP32-C3 + écran ST7789)
+  Le firmware {FW} est dans firmware\. Une carte déjà flashée n'a besoin de rien.
+  Pour flasher une carte neuve, sans rien installer :
+    1. Ouvre https://espressif.github.io/esptool-js/ dans Chrome ou Edge.
+    2. Branche la carte, Connect, choisis son port.
+    3. Flash Address : 0x0, fichier : firmware\claudy-firmware-{FW}.bin, Program.
+  Le câblage est décrit sur la page GitHub du projet.
+
+EN CAS DE SOUCI
+  Journal : %LOCALAPPDATA%\Claudy\claudy.log
+  Écran simulé dans le navigateur : http://127.0.0.1:8765
+  Redémarrer Claudy : relance Installer.cmd.
+
+DÉSINSTALLER
+  Double-clique sur %LOCALAPPDATA%\Claudy\Desinstaller.cmd
+  (retire aussi les hooks Claude Code et le démarrage avec Windows).

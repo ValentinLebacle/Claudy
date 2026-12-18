@@ -19,3 +19,6 @@ connectors/*/profile.json
 
 # Réglages Claude Code propres à ce PC (hooks du connecteur Claude Code, ADR-045)
 .claude/settings.local.json
+
+# Zips de release (release/build.ps1)
+dist/

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/base64"
 	"os/exec"
+	"syscall"
 	"strings"
 	"unicode/utf16"
 )
@@ -48,8 +49,10 @@ func askOwner(def, errMsg string) (name string, ok bool) {
 	for i, c := range u {
 		b[2*i], b[2*i+1] = byte(c), byte(c>>8)
 	}
-	out, err := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-STA",
-		"-EncodedCommand", base64.StdEncoding.EncodeToString(b)).Output()
+	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-STA",
+		"-EncodedCommand", base64.StdEncoding.EncodeToString(b))
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000} // pas de fenêtre noire, seulement la boîte
+	out, err := cmd.Output()
 	if err != nil {
 		return "", false
 	}

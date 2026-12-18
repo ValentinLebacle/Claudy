@@ -101,6 +101,12 @@ func main() {
 	duration := flag.Duration("duration", 0, "arrêt automatique après cette durée (tests), 0 = jamais")
 	name := flag.String("owner", "", "prénom de la personne qui reçoit Claudy, proposé dans la fenêtre de la sortie d'usine (Ctrl+Alt+Maj+F)")
 	flag.Parse()
+	logToFileIfNoConsole()
+	if !singleInstance() {
+		log.Printf("Claudy tourne déjà : cette copie s'arrête")
+		return
+	}
+	*dir = resolveConnectors(*dir)
 	if *name != "" {
 		if _, err := cleanName(*name); err != nil {
 			log.Fatalf("-owner : %v", err)
@@ -160,8 +166,14 @@ func main() {
 	}
 	if *simAddr != "" {
 		go func() {
-			if err := screen.Serve(*simAddr); err != nil {
-				log.Printf("simulateur d'écran indisponible : %v", err)
+			// Port encore pris (ancien Claudy qui s'arrête, mise à jour) : on réessaie.
+			for wait := 2 * time.Second; ctx.Err() == nil; {
+				err := screen.Serve(*simAddr)
+				log.Printf("simulateur d'écran indisponible : %v (nouvel essai dans %s)", err, wait)
+				time.Sleep(wait)
+				if wait < 30*time.Second {
+					wait *= 2
+				}
 			}
 		}()
 	}

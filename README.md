@@ -143,7 +143,26 @@ la redessine à l'identique : pratique pour tester sans regarder la carte.
 - **Le PC n'envoie que des ordres** : `NOTE`, `CLEAR`, `MOOD`… (voir [PROTOCOL.md](docs/PROTOCOL.md)).
 - **L'état du PC** (verrouillage, veille) est détecté par le cœur et devient une humeur.
 
-## Démarrer
+## Installer
+
+Sur Windows 10 ou 11, sans droit administrateur :
+
+1. Télécharger `Claudy-vX.Y.Z.zip` dans les [Releases](../../releases) et le décompresser.
+2. Double-cliquer sur **`Installer.cmd`**, puis répondre `O` pour brancher Claude Code.
+3. Brancher la carte en USB : Claudy se réveille.
+
+L'installateur copie Claudy dans `%LOCALAPPDATA%\Claudy`, le fait démarrer avec Windows,
+et ajoute les hooks Claude Code dans `%USERPROFILE%\.claude\settings.json` (copie de
+l'ancien fichier gardée à côté). Seul le nom du dossier du projet est transmis à Claudy.
+Pour tout retirer : `%LOCALAPPDATA%\Claudy\Desinstaller.cmd`.
+
+Une carte neuve se flashe depuis le navigateur, sans rien installer :
+[esptool-js](https://espressif.github.io/esptool-js/), fichier `firmware\claudy-firmware-*.bin`
+du zip à l'adresse `0x0`.
+
+Pour fabriquer le zip : `.\release\build.ps1 -Version 1.0.0` (firmware compilé avant).
+
+## Démarrer (développement)
 
 Prérequis : [PlatformIO](https://platformio.org) pour le firmware, [Go](https://go.dev) 1.27 pour le PC.
 
@@ -170,9 +189,9 @@ go build -o ../connectors/genz/genz.exe ./cmd/genz-connector
 go build -o ../connectors/claudecode/claudecode.exe ./cmd/claudecode-connector
 ```
 
-Pour le plugin Claude Code, copier les hooks de
-[`connectors/claudecode/hooks.json`](connectors/claudecode/hooks.json) dans les réglages
-de Claude Code (`.claude/settings.local.json` d'un projet, ou les réglages globaux).
+Pour le plugin Claude Code : `connectors\claudecode\claudecode.exe -install-hooks` (retrait :
+`-uninstall-hooks`), ou copier à la main les hooks de
+[`connectors/claudecode/hooks.json`](connectors/claudecode/hooks.json).
 
 **3. Lancer**, depuis la racine du dépôt :
 
@@ -202,7 +221,6 @@ centre (`lat`, `lon`), rayon (`radius_km`), heures d'utilisation par jour (`acti
 
 - Plugins : Grafana (alerte critique), rendez-vous Teams / calendrier.
 - Animations fournies par les plugins, en plus de celles du firmware (ADR-034).
-- Humeur « seul » quand le PC ne répond plus.
 - Luminosité de l'écran pilotée (broche BLK), baissée quand Claudy dort.
 
 Détails dans [IDEAS.md](docs/IDEAS.md).
