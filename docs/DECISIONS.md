@@ -782,7 +782,8 @@ Une source qui ne répond pas est désactivée et signalée une fois dans le jou
   - **Bouton** : un appui pendant la note → action → touche multimédia « morceau suivant ». Le double appui prévu dans IDEAS.md attendra les gestes du bouton.
   - **Confidentialité** : le titre n'est envoyé qu'à la carte, jamais journalisé.
 - **Conséquences** : marche avec tout lecteur qui s'affiche dans les contrôles multimédias de Windows, sans clé ni réseau. PowerShell 5.1 (inclus dans Windows) est nécessaire.
-- **Reste à faire** : double appui ; éventuellement afficher pause/lecture ; régler la durée à l'usage.
+- **Mise à jour (2026-12-18, demande de l'utilisateur)** : le CD n'apparaît qu'**au début d'une écoute** (premier morceau, ou reprise après plus de 5 s sans lecture) ; sinon une playlist le relancerait à chaque morceau. Un morceau suivant **pendant que le CD tourne** met seulement le titre à jour, sans relancer l'animation : `notify` avec `"update":true`, même référence côté carte (PROTOCOL.md §4.2). En casque, un nouveau morceau ne change rien à l'écran. Un appui qui consomme la note du casque le fait revenir au morceau suivant.
+- **Reste à faire** : double appui ; éventuellement afficher pause/lecture ; régler la durée à l'usage ; pendant que Claude Code travaille, sa bulle (priorité 8) cache le casque (5), et l'appui ne passe alors pas au morceau suivant.
 ## ADR-045 — Connecteur Claude Code : réfléchit, « ! » quand Claude attend, joie à la fin
 
 - **Statut** : Accepté, en développement sur la branche `feature/claude-code` (2026-12-14). Idée « à cadrer » d'IDEAS.md ; détection par hooks (ADR-010).

@@ -37,6 +37,7 @@ type message struct {
 	TTL      int    `json:"ttl,omitempty"`
 	Priority *int   `json:"priority,omitempty"`
 	Action   bool   `json:"action,omitempty"`
+	Update   bool   `json:"update,omitempty"`
 }
 
 var (
@@ -189,54 +190,86 @@ func main() {
 	hpPrio := 5 // sous le CD
 
 	start := make(chan struct{})
+	actions := make(chan string, 4) // clés des notes consommées par un appui
 	go func() {
 		<-start
 		states := make(chan track)
 		go watch(states)
-		var playing bool
-		var current string    // titre + artiste du morceau affiché
+		// Une écoute commence au premier morceau joué et finit après 5 s sans lecture
+		// (pas un simple passage au morceau suivant). Le CD n'apparaît qu'au début d'une
+		// écoute : sinon une playlist le relancerait à chaque morceau (demande de
+		// l'utilisateur). Un morceau suivant pendant que le CD tourne met seulement à jour
+		// le titre, sans relancer l'animation ; après, en casque, rien ne change à l'écran.
+		var session, playing bool
+		var current string    // titre + artiste du morceau en cours
+		var cdUntil time.Time // fin d'affichage du CD
 		var hpSent time.Time  // dernier envoi du casque (zéro : pas de casque)
 		var stopped time.Time // début de la pause en cours
+		showHeadphones := func() {
+			hpSent = time.Now()
+			send(message{Type: "notify", Key: hpKey, Anim: "headphones",
+				TTL: hpTTL, Priority: &hpPrio, Action: true})
+		}
 		tick := time.NewTicker(time.Second)
 		for {
 			select {
+			case k := <-actions:
+				// L'appui a consommé la note sur la carte : le casque doit revenir.
+				if k == hpKey {
+					hpSent = time.Time{}
+				}
+				if k == key {
+					cdUntil = time.Time{}
+				}
 			case t := <-states:
 				switch t.Status {
 				case "Playing":
 					// Le casque, sous le CD : il apparaît quand le CD s'en va.
 					if hpSent.IsZero() {
-						hpSent = time.Now()
-						send(message{Type: "notify", Key: hpKey, Anim: "headphones",
-							TTL: hpTTL, Priority: &hpPrio, Action: true})
+						showHeadphones()
 					}
+					playing = true
 					id := t.Title + "\x00" + t.Artist
-					if playing && id == current {
-						continue
+					if id == current {
+						continue // même morceau (reprise après une courte pause)
 					}
-					playing, current = true, id
-					logf.Printf("lecture : disque pendant %d s, puis casque", ttl)
-					send(message{Type: "notify", Key: key, Anim: "music", Text: noteText(t),
-						TTL: ttl, Priority: &prio, Action: true})
+					current = id
+					switch {
+					case !session:
+						session, cdUntil = true, time.Now().Add(time.Duration(ttl)*time.Second)
+						logf.Printf("lecture : disque pendant %d s, puis casque", ttl)
+						send(message{Type: "notify", Key: key, Anim: "music", Text: noteText(t),
+							TTL: ttl, Priority: &prio, Action: true})
+					case time.Now().Before(cdUntil):
+						cdUntil = time.Now().Add(time.Duration(ttl) * time.Second)
+						logf.Printf("morceau suivant : titre mis à jour sur le disque")
+						send(message{Type: "notify", Key: key, Anim: "music", Text: noteText(t),
+							TTL: ttl, Priority: &prio, Action: true, Update: true})
+					default:
+						logf.Printf("morceau suivant : casque, pas de disque")
+					}
 				case "Changing", "Opened":
 					// transition entre deux morceaux : on attend l'état suivant
 				default: // pause, arrêt, plus de lecteur
 					if playing {
 						playing, stopped = false, time.Now()
-						logf.Printf("lecture arrêtée")
-						send(message{Type: "clear", Key: key})
 					}
 				}
 			case <-tick.C:
 				switch {
-				// Pause de plus de 5 s (pas un simple passage au morceau suivant) : il l'enlève.
-				case !playing && !hpSent.IsZero() && time.Since(stopped) > 5*time.Second:
+				// Plus de 5 s sans lecture : fin de l'écoute, disque et casque s'en vont.
+				case session && !playing && time.Since(stopped) > 5*time.Second:
+					session, current, cdUntil = false, "", time.Time{}
+					logf.Printf("lecture arrêtée")
+					send(message{Type: "clear", Key: key})
 					hpSent = time.Time{}
 					send(message{Type: "clear", Key: hpKey})
 				// Une note dure 10 min au plus : on renouvelle le casque avant.
+				// (sur place : le casque ne rejoue pas son animation)
 				case playing && time.Since(hpSent) > time.Duration(hpTTL-60)*time.Second:
 					hpSent = time.Now()
 					send(message{Type: "notify", Key: hpKey, Anim: "headphones",
-						TTL: hpTTL, Priority: &hpPrio, Action: true})
+						TTL: hpTTL, Priority: &hpPrio, Action: true, Update: true})
 				}
 			}
 		}
@@ -258,6 +291,10 @@ func main() {
 			}
 		case "action":
 			logf.Printf("bouton : morceau suivant")
+			select {
+			case actions <- m.Key:
+			default:
+			}
 			nextTrack()
 		case "stop":
 			send(message{Type: "clear", Key: key})

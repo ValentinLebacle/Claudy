@@ -15,7 +15,7 @@
 #include "reaction.h"
 #include "watch.h"
 
-static const char FW_VERSION[] = "0.0.9";
+static const char FW_VERSION[] = "0.0.10";
 static const int PROTO = 1;
 static const size_t MAX_LINE = 128;
 static const size_t MAX_TEXT = 40;

@@ -224,7 +224,7 @@ Le cœur n'autorise que les événements déclarés. Les `permissions` sont affi
 - Connecteur → cœur (ADR-026) : notification et retrait.
   - `{"type":"notify","key":"AFR1234","anim":"plane","text":"AFR1234|A320","ttl":20,"priority":60,"action":true}`
   - `{"type":"clear","key":"AFR1234"}`
-  - Le cœur attribue une référence, applique la priorité configurée pour cette source si elle existe, et envoie `NOTE` ou `CLEAR` à la carte. `key` est choisie par le connecteur et n'est jamais envoyée à la carte.
+  - Le cœur attribue une référence, applique la priorité configurée pour cette source si elle existe, et envoie `NOTE` ou `CLEAR` à la carte. `key` est choisie par le connecteur et n'est jamais envoyée à la carte. Un nouveau `notify` avec la même `key` remplace l'ancienne note et rejoue son animation ; avec `"update":true`, il la modifie sur place (texte, durée) sans rejouer l'animation (ADR-044).
 - Cœur → connecteur (ADR-026) : `{"type":"action","key":"AFR1234"}` quand le bouton est pressé pendant que cette notification est affichée. Seul le connecteur qui l'a créée la reçoit. Il décide de l'action, par exemple ouvrir un lien `https` dans le navigateur par défaut.
 
 Un connecteur qui ne répond pas à `hello` est arrêté et signalé. Un connecteur qui plante est redémarré au plus 3 fois par heure, puis désactivé avec un message.

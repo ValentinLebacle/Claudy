@@ -20,7 +20,17 @@ class NoteQueue {
   // Priorité supérieure : interrompt la note affichée, qui passe en attente (si elle est
   // au moins aussi prioritaire que l'attente actuelle) et reviendra après.
   // Sinon : remplace la note en attente.
+  // Même référence qu'une note présente : mise à jour sur place (texte, durée), sans
+  // rejouer l'animation ni changer d'ordre (le cœur la demande avec `update`, ADR-044).
   bool push(const Note &n) {
+    if (current_.valid && n.ref == current_.ref) {
+      current_ = n;
+      return false;
+    }
+    if (pending_.valid && n.ref == pending_.ref) {
+      pending_ = n;
+      return false;
+    }
     if (!current_.valid || n.prio > current_.prio) {
       if (current_.valid && (!pending_.valid || current_.prio >= pending_.prio)) pending_ = current_;
       current_ = n;

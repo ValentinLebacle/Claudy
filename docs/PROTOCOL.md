@@ -86,6 +86,7 @@ NOTE ref=<n> prio=<p> ttl=<s> anim=<id> act=<0|1> text=<texte>
 - La notification entière suit les règles de priorité et la file à un élément (ADR-009) : l'animation et le texte sont toujours affichés ensemble.
 - Réponse : `OK NOTE`, ou `ERR UNKNOWN_ANIM <id>`, `ERR TEXT_TOO_LONG`, `ERR BAD_FORMAT`.
 - Une animation inconnue n'empêche pas l'affichage du texte : la carte répond l'erreur et affiche quand même le texte.
+- Une `NOTE` dont la `ref` est déjà affichée ou en attente **met cette note à jour sur place** (texte, durée, priorité) : pas d'animation rejouée, pas de changement d'ordre (ADR-044, firmware 0.0.10). Avant, la carte la traitait comme une nouvelle note.
 
 Exemple : `NOTE ref=42 prio=60 ttl=20 anim=7 act=1 text=AFR1234|A320*…`
 

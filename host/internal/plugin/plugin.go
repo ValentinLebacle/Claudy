@@ -48,6 +48,9 @@ type Message struct {
 	TTL      int            `json:"ttl,omitempty"`
 	Priority *int           `json:"priority,omitempty"`
 	Action   bool           `json:"action,omitempty"`
+	// Update (notify) : si la clé est déjà affichée, la modifie sur place sans rejouer
+	// l'animation (ADR-044, changement de morceau pendant le CD).
+	Update bool `json:"update,omitempty"`
 }
 
 // Incoming associe un message à son connecteur d'origine.

@@ -116,13 +116,22 @@ func (r *Router) notify(p *plugin.Plugin, m plugin.Message) {
 
 	r.mu.Lock()
 	r.gc()
-	// Même clé déjà affichée : on retire l'ancienne avant d'envoyer la nouvelle.
+	// Même clé déjà affichée : `update` la modifie sur place (même référence : la carte
+	// change le texte et la durée sans rejouer l'animation, ADR-044) ; sinon on retire
+	// l'ancienne et la nouvelle rejoue son animation.
+	var ref uint16
 	if old, ok := r.byKey[keyOf(p, m.Key)]; ok {
-		delete(r.byRef, old)
-		delete(r.byKey, keyOf(p, m.Key))
-		r.send(fmt.Sprintf("CLEAR ref=%d", old))
+		if m.Update {
+			ref = old
+		} else {
+			delete(r.byRef, old)
+			delete(r.byKey, keyOf(p, m.Key))
+			r.send(fmt.Sprintf("CLEAR ref=%d", old))
+		}
 	}
-	ref := r.allocRef()
+	if ref == 0 {
+		ref = r.allocRef()
+	}
 	n := &note{plugin: p, key: m.Key, prio: prio, anim: anim, act: m.Action,
 		text: proto.CleanText(m.Text), expires: time.Now().Add(time.Duration(ttl) * time.Second)}
 	r.byRef[ref] = n
