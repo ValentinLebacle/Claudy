@@ -22,3 +22,6 @@ connectors/*/profile.json
 
 # Zips de release (release/build.ps1)
 dist/
+
+# Contenu embarqué dans Claudy-Setup.exe (release/build.ps1)
+host/cmd/claudy-setup/payload/*.zip

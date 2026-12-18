@@ -147,8 +147,9 @@ la redessine à l'identique : pratique pour tester sans regarder la carte.
 
 Sur Windows 10 ou 11, sans droit administrateur :
 
-1. Télécharger `Claudy-vX.Y.Z.zip` dans les [Releases](../../releases) et le décompresser.
-2. Double-cliquer sur **`Installer.cmd`**, puis répondre `O` pour brancher Claude Code.
+1. Télécharger **`Claudy-Setup-vX.Y.Z.exe`** dans les [Releases](../../releases) et le lancer
+   (ou le zip, puis `Installer.cmd`).
+2. Répondre `O` pour brancher Claude Code.
 3. Brancher la carte en USB : Claudy se réveille.
 
 L'installateur copie Claudy dans `%LOCALAPPDATA%\Claudy`, le fait démarrer avec Windows,
@@ -160,7 +161,9 @@ Une carte neuve se flashe depuis le navigateur, sans rien installer :
 [esptool-js](https://espressif.github.io/esptool-js/), fichier `firmware\claudy-firmware-*.bin`
 du zip à l'adresse `0x0`.
 
-Pour fabriquer le zip : `.\release\build.ps1 -Version 1.0.0` (firmware compilé avant).
+Les releases sont construites et publiées par GitHub Actions à chaque tag `vX.Y.Z`
+([`release.yml`](.github/workflows/release.yml)). En local : `.\release\build.ps1 -Version 1.0.0`
+(firmware compilé avant) produit le zip et le Setup dans `dist\`.
 
 ## Démarrer (développement)
 

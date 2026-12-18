@@ -1,0 +1,62 @@
+# Release : pousser un tag vX.Y.Z construit et publie Claudy sur la page Releases.
+#   - firmware (PlatformIO, env c3-sim) → image complète flashable à 0x0 ;
+#   - cœur, connecteurs et Claudy-Setup.exe (release/build.ps1) ;
+#   - release GitHub avec Claudy-Setup-vX.Y.Z.exe et Claudy-vX.Y.Z.zip.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: host/go.mod
+          cache-dependency-path: host/go.sum
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Firmware
+        run: |
+          pip install --quiet platformio
+          pio run -d firmware -e c3-sim
+
+      - name: Tests
+        working-directory: host
+        run: go test ./...
+
+      - name: Zip et Setup
+        shell: pwsh
+        run: ./release/build.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v')
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Claudy ${{ github.ref_name }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/Claudy-Setup-*.exe
+            dist/Claudy-v*.zip
+          body: |
+            ## Installer
+
+            1. Télécharge **Claudy-Setup-${{ github.ref_name }}.exe** ci-dessous et lance-le.
+               Windows peut afficher « Windows a protégé votre ordinateur » (fichier non signé) :
+               *Informations complémentaires* → *Exécuter quand même*.
+            2. Réponds **O** pour brancher Claude Code, puis redémarre tes sessions Claude Code.
+            3. Branche la carte en USB : Claudy se réveille.
+
+            Claudy s'installe dans `%LOCALAPPDATA%\Claudy` (sans droit administrateur) et démarre avec Windows.
+            Pour le retirer : `%LOCALAPPDATA%\Claudy\Desinstaller.cmd`.
+
+            Le zip contient la même chose en fichiers séparés (`Installer.cmd`), plus le firmware
+            à flasher sur une carte neuve (voir `LISEZMOI.txt`).

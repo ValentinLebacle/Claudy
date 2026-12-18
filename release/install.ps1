@@ -7,7 +7,7 @@
 #   5. lance Claudy.
 # Aucun droit administrateur : tout reste dans le profil de l'utilisateur.
 
-param([string]$StartupDir = [Environment]::GetFolderPath('Startup'))  # autre dossier : tests
+param([string]$StartupDir = $(if ($env:CLAUDY_STARTUP_DIR) { $env:CLAUDY_STARTUP_DIR } else { [Environment]::GetFolderPath('Startup') }))  # autre dossier : tests
 
 $ErrorActionPreference = 'Stop'
 $src  = $PSScriptRoot

@@ -56,4 +56,18 @@ $readme = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'LISEZMOI.txt')).Repla
 [IO.File]::WriteAllText((Join-Path $out 'LISEZMOI.txt'), ($readme -replace "`r?`n", "`r`n"), $bom)
 
 Compress-Archive -Path $out -DestinationPath $zip
-Get-Item $zip | ForEach-Object { '{0} ({1:N1} Mo)' -f $_.FullName, ($_.Length / 1MB) }
+
+# Claudy-Setup.exe : le même contenu dans un seul exécutable (host/cmd/claudy-setup).
+$setup = Join-Path $root "dist\Claudy-Setup-v$Version.exe"
+$embedded = Join-Path $root 'host\cmd\claudy-setup\payload\claudy.zip'
+Copy-Item $zip $embedded -Force
+Push-Location (Join-Path $root 'host')
+try {
+    go build -trimpath -ldflags '-s -w' -o $setup ./cmd/claudy-setup
+    if ($LASTEXITCODE) { throw 'compilation de Claudy-Setup.exe' }
+} finally {
+    Pop-Location
+    Remove-Item $embedded -ErrorAction SilentlyContinue
+}
+
+Get-Item $zip, $setup | ForEach-Object { '{0} ({1:N1} Mo)' -f $_.FullName, ($_.Length / 1MB) }

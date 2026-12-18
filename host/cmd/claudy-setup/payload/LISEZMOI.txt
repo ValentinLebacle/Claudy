@@ -1,0 +1,1 @@
+release/build.ps1 place ici claudy.zip (le contenu de la release) avant de compiler Claudy-Setup.exe.
