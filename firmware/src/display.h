@@ -35,6 +35,12 @@
 #ifndef LCD_SPI_MODE
 #define LCD_SPI_MODE SPI_MODE0
 #endif
+// Orientation (MADCTL) : 0x00 = d'origine ; 0x60 (MV|MX) = tournée de 90° dans le sens
+// horaire, pour le montage dans le boîtier. Les dalles 240×240 ont une mémoire de 240×320 :
+// les valeurs qui utilisent MY (0xA0, 0xC0) demanderaient un décalage de 80 lignes.
+#ifndef LCD_MADCTL
+#define LCD_MADCTL 0x60
+#endif
 #ifndef LCD_SPI_HZ
 #define LCD_SPI_HZ 40000000
 #endif
@@ -68,7 +74,7 @@ class Display {
     cmd(0x01); delay(150);                // SWRESET (seul reset possible si RES est à 3V3)
     cmd(0x11); delay(120);                // SLPOUT
     cmd(0x3A, 0x55);                      // COLMOD : RGB565
-    cmd(0x36, 0x00);                      // MADCTL : orientation par défaut, pas de décalage
+    cmd(0x36, LCD_MADCTL);                // MADCTL : orientation (voir LCD_MADCTL)
     cmd(0x21);                            // INVON : obligatoire sur les dalles IPS
     cmd(0x13);                            // NORON
     cmd(0x29); delay(20);                 // DISPON
